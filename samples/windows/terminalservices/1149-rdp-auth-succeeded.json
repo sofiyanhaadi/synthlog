@@ -1,0 +1,45 @@
+{
+    "events": [
+        {
+            "@timestamp": "2026-11-30T03:25:00.000Z",
+            "event": {
+                "code": "1149",
+                "kind": "event",
+                "provider": "Microsoft-Windows-TerminalServices-RemoteConnectionManager",
+                "original": "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-TerminalServices-RemoteConnectionManager'/><EventID>1149</EventID><Version>0</Version><Level>4</Level><Task>0</Task><Opcode>0</Opcode><Keywords>0x8000000000000000</Keywords><TimeCreated SystemTime='2026-11-30T03:25:00.0000000Z'/><EventRecordID>48226</EventRecordID><Correlation/><Execution ProcessID='1120' ThreadID='2240'/><Channel>Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational</Channel><Computer>SRV-FILE-01.corp.example.com</Computer><Security UserID='S-1-5-20'/></System><UserData><EventXML xmlns='Event_NS'><Param1>it.admin</Param1><Param2>EXAMPLECORP</Param2><Param3>10.20.31.45</Param3></EventXML></UserData></Event>"
+            },
+            "host": {
+                "name": "SRV-FILE-01.corp.example.com"
+            },
+            "log": {
+                "level": "information"
+            },
+            "winlog": {
+                "channel": "Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational",
+                "computer_name": "SRV-FILE-01.corp.example.com",
+                "event_id": "1149",
+                "level": "information",
+                "opcode": "Info",
+                "process": {
+                    "pid": 1120,
+                    "thread": {
+                        "id": 2240
+                    }
+                },
+                "provider_name": "Microsoft-Windows-TerminalServices-RemoteConnectionManager",
+                "record_id": 48226,
+                "time_created": "2026-11-30T03:25:00.000Z",
+                "version": 0,
+                "user": {
+                    "identifier": "S-1-5-20"
+                },
+                "user_data": {
+                    "Param1": "it.admin",
+                    "Param2": "EXAMPLECORP",
+                    "Param3": "10.20.31.45",
+                    "xml_name": "EventXML"
+                }
+            }
+        }
+    ]
+}

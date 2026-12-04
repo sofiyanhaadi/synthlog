@@ -1,0 +1,579 @@
+"""Vendor profile schema: the declarative format every log type is described in.
+
+A profile lists the fields of one log type in output order. Each field takes its value from
+exactly one source: a constant, a context reference (`from`), a generator (`gen`), a pool
+item attribute (`pool` + `attr`), a template over other fields, or a random choice from
+`enum`. The render engine (not this module) turns a profile plus a context into log lines.
+
+Context roots usable in `from` and `match`:
+- `device`: the sending device (hostname, serial, tz_offset, ...)
+- `host`, `user`: entities from the environment
+- `activity`: the activity being rendered (src.ip, dst.ip, cve, outcome, ...)
+- `event`: another field of the same event, by name
+- `env`: environment-wide values (org.timezone, ...)
+- `run`: run-wide values (seed, ...)
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from typing import Annotated, Any, Literal, get_args
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+Scalar = str | int | float | bool
+
+PROFILE_ID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$")
+NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+SAMPLE_REF_RE = re.compile(r"^(elastic-integrations@[0-9a-f]{7,40}:\S+|synthlog:samples/\S+)$")
+TEMPLATE_REF_RE = re.compile(r"\{([^{}]+)\}")
+
+ActivityType = Literal[
+    "net.connection",
+    "net.exploit",
+    "auth.logon",
+    "account.change",
+    "host.process",
+    "host.network",
+    "host.file",
+]
+ACTIVITY_TYPES: tuple[str, ...] = get_args(ActivityType)
+CONTEXT_ROOTS = frozenset({"device", "host", "user", "activity", "event", "env", "run"})
+GENERATORS = frozenset(
+    {
+        "time.local",  # event time in the device timezone, formatted with `fmt`
+        "time.utc",  # event time in UTC, formatted with `fmt`
+        "time.iso",  # ISO 8601 UTC with milliseconds and `Z`
+        "time.epoch_s",
+        "time.epoch_ms",
+        "time.epoch_ns",
+        "uuid",
+        "counter",  # per device, args: start (default 1)
+        "int",  # args: min, max
+        "hex",  # args: length
+        "ip",  # args: cidr (default: a documentation range)
+    }
+)
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+def _check_ref(value: str) -> str:
+    root = value.split(".", 1)[0]
+    if root not in CONTEXT_ROOTS or "." not in value:
+        raise ValueError(
+            f"'{value}' must be <root>.<name> with root one of: {', '.join(sorted(CONTEXT_ROOTS))}"
+        )
+    return value
+
+
+class ValueSpec(_Strict):
+    """Where a value comes from. Exactly one source, or `enum` alone for a random choice."""
+
+    const: Scalar | None = None
+    from_: str | None = Field(
+        None, alias="from", description="Context reference, e.g. device.hostname."
+    )
+    gen: str | None = Field(None, description="Generator name, e.g. time.epoch_ns.")
+    args: dict[str, Any] = Field(default_factory=dict, description="Generator arguments.")
+    pool: str | None = Field(None, description="Pool name; one item is picked per event.")
+    attr: str | None = Field(None, description="Attribute of the picked pool item.")
+    match: dict[str, str] = Field(
+        default_factory=dict,
+        description="Pick only pool items whose attribute equals a context value, "
+        "e.g. {cve: activity.cve}.",
+    )
+    template: str | None = Field(None, description="String with {field} placeholders.")
+    enum: list[Scalar] | None = Field(
+        None, description="Allowed values; random choice if no source."
+    )
+    map: dict[str, Scalar] | None = Field(
+        None, description="Translate the value through this table."
+    )
+    default: Scalar | None = Field(None, description="Used when the source yields nothing.")
+    fmt: str | None = Field(None, description="strftime format for time generators.")
+
+    @field_validator("from_")
+    @classmethod
+    def _from_ref(cls, value: str | None) -> str | None:
+        return None if value is None else _check_ref(value)
+
+    @field_validator("gen")
+    @classmethod
+    def _known_gen(cls, value: str | None) -> str | None:
+        if value is not None and value not in GENERATORS:
+            raise ValueError(f"unknown generator '{value}'; known: {', '.join(sorted(GENERATORS))}")
+        return value
+
+    @field_validator("match")
+    @classmethod
+    def _match_refs(cls, value: dict[str, str]) -> dict[str, str]:
+        for ref in value.values():
+            _check_ref(ref)
+        return value
+
+    @model_validator(mode="after")
+    def _one_source(self) -> ValueSpec:
+        names = {
+            "const": "const",
+            "from_": "from",
+            "gen": "gen",
+            "pool": "pool",
+            "template": "template",
+        }
+        given = [names[k] for k in names if k in self.model_fields_set]
+        if len(given) > 1:
+            raise ValueError(f"use only one value source, got: {', '.join(given)}")
+        if not given and not self.enum:
+            raise ValueError("needs a value source: const, from, gen, pool, template, or enum")
+        if self.pool is not None and not self.attr:
+            raise ValueError("'pool' needs 'attr'")
+        if self.pool is None and (self.attr or self.match):
+            raise ValueError("'attr' and 'match' are only valid with 'pool'")
+        return self
+
+
+def _as_value_spec(value: Any) -> Any:
+    """Allow a bare scalar where a ValueSpec is expected (shorthand for `const`)."""
+    return {"const": value} if isinstance(value, str | int | float | bool) else value
+
+
+class FieldSpec(ValueSpec):
+    """One output field, in output order."""
+
+    name: str = Field(description="Output key; dotted names nest in JSON/XML bodies.")
+    type: Literal["str", "int", "float", "bool", "ip", "time"] = "str"
+    optional: bool = Field(False, description="May be left out when it has no value.")
+    omit_prob: float = Field(
+        0.0, ge=0.0, le=1.0, description="Chance to leave out an optional field."
+    )
+    quote: Literal["auto", "always", "never"] = Field(
+        "auto", description="KV quoting override; 'auto' follows the body's quote_mode."
+    )
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        if not value or any(c.isspace() for c in value):
+            raise ValueError("field name must be non-empty and contain no whitespace")
+        return value
+
+    @field_validator("quote", mode="before")
+    @classmethod
+    def _quote_bool(cls, value: Any) -> Any:
+        if value is True:
+            return "always"
+        if value is False:
+            return "never"
+        return value
+
+
+class Envelope(_Strict):
+    """Syslog header in front of the body, or none."""
+
+    type: Literal["none", "pri", "rfc3164", "rfc5424"] = "none"
+    facility: int = Field(1, ge=0, le=23)
+    severity: int | ValueSpec = Field(
+        6, description="0-7, or a value spec that yields 0-7 (e.g. mapped from a level field)."
+    )
+    hostname: ValueSpec | None = Field(None, description="Defaults to device.hostname.")
+    app_name: ValueSpec | None = None
+    procid: ValueSpec | None = None
+    msgid: ValueSpec | None = None
+    timezone: Literal["device", "utc"] = Field("device", description="Header timestamp zone.")
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _severity_range(cls, value: Any) -> Any:
+        if isinstance(value, int) and not 0 <= value <= 7:
+            raise ValueError("severity must be 0-7")
+        return value
+
+
+class KvBody(_Strict):
+    type: Literal["kv"]
+    pair_sep: str = " "
+    assign: str = "="
+    quote_char: str = '"'
+    quote_mode: Literal["auto", "strings", "always", "never"] = Field(
+        "auto",
+        description="auto: quote only when needed; strings: quote str-typed fields; "
+        "always / never: as named.",
+    )
+    escape: dict[str, str] = Field(
+        default_factory=lambda: {'"': '\\"'}, description="Replacements inside quoted values."
+    )
+    prefix: str = ""
+    suffix: str = ""
+
+
+class CsvBody(_Strict):
+    type: Literal["csv"]
+    sep: str = ","
+    quote_char: str = '"'
+    quote_mode: Literal["minimal", "always", "never"] = "minimal"
+    escape_quote: Literal["double", "backslash"] = "double"
+
+
+class JsonBody(_Strict):
+    type: Literal["json"]
+    style: Literal["generic", "wazuh_eventchannel"] = "generic"
+    compact: bool = True
+
+
+class XmlBody(_Strict):
+    type: Literal["xml"]
+    style: Literal["windows_event"] = "windows_event"
+
+
+class CefBody(_Strict):
+    type: Literal["cef"]
+    version: int = 0
+
+
+class LeefBody(_Strict):
+    type: Literal["leef"]
+    version: Literal["1.0", "2.0"] = "2.0"
+    delimiter: str = "\t"
+
+
+Body = Annotated[
+    KvBody | CsvBody | JsonBody | XmlBody | CefBody | LeefBody, Field(discriminator="type")
+]
+
+
+class Format(_Strict):
+    """One on-the-wire representation: envelope plus body."""
+
+    name: str = Field("default", description="Representation name, e.g. xml.")
+    envelope: Envelope = Field(default_factory=Envelope)
+    body: Body
+
+
+class EventType(_Strict):
+    """A variant of the log type, e.g. traffic_forward_accept vs traffic_forward_deny."""
+
+    name: str
+    weight: float = Field(1.0, gt=0, description="Relative frequency in random selection.")
+    set: dict[str, ValueSpec] = Field(default_factory=dict, description="Field value overrides.")
+    include: list[str] | None = Field(None, description="Only these fields (default: all).")
+    exclude: list[str] = Field(default_factory=list, description="Leave these fields out.")
+
+    @field_validator("set", mode="before")
+    @classmethod
+    def _shorthand(cls, value: Any) -> Any:
+        return {k: _as_value_spec(v) for k, v in (value or {}).items()}
+
+
+class PoolItem(BaseModel):
+    """One realistic value set, e.g. an IPS signature keyed by CVE. Extra keys are attributes."""
+
+    model_config = ConfigDict(extra="allow")
+
+    verified: bool = Field(
+        False,
+        description="True when the value was seen in a real sample or read from the vendor's "
+        "official page.",
+    )
+    weight: float = Field(1.0, gt=0)
+    source: str | None = Field(
+        None, description="Sample reference or vendor page URL the value came from."
+    )
+
+    @model_validator(mode="after")
+    def _scalar_attrs(self) -> PoolItem:
+        for key, value in (self.model_extra or {}).items():
+            if not isinstance(value, str | int | float | bool):
+                raise ValueError(f"pool attribute '{key}' must be a scalar")
+        return self
+
+
+class EdgeCase(_Strict):
+    field: str
+    value: Scalar
+    source: str = Field("generic", description="'generic' or a sample reference.")
+    event_types: list[str] | None = Field(None, description="Limit to these event types.")
+
+
+class Observe(_Strict):
+    """Which activity this log type records, and how (Mode 2 routing)."""
+
+    activity: ActivityType
+    when: dict[str, Scalar] = Field(
+        default_factory=dict, description="Conditions on the device or activity."
+    )
+    event_type: str
+    set: dict[str, ValueSpec] = Field(default_factory=dict, description="Field value overrides.")
+
+    @field_validator("set", mode="before")
+    @classmethod
+    def _shorthand(cls, value: Any) -> Any:
+        return {k: _as_value_spec(v) for k, v in (value or {}).items()}
+
+
+class TimeRules(_Strict):
+    tz: Literal["device", "utc"] = Field("device", description="Zone for time.local values.")
+
+
+class SiemExpectation(_Strict):
+    """What a SIEM should do with these logs; checked by `profile validate --<siem>`."""
+
+    decoder: str | list[str] | None = Field(
+        None,
+        description="Expected decoder, or a list of accepted decoders when the SIEM picks one by "
+        "content (e.g. Wazuh FortiGate v5 or v6).",
+    )
+    rules: dict[str, str | int] = Field(
+        default_factory=dict, description="Event type or event ID to expected rule ID."
+    )
+    note: str | None = None
+
+    @field_validator("decoder")
+    @classmethod
+    def _decoder(cls, value: str | list[str] | None) -> str | list[str] | None:
+        names = [value] if isinstance(value, str) else (value or [])
+        if value is not None and (not names or any(not n.strip() for n in names)):
+            raise ValueError("decoder must be a name or a non-empty list of names")
+        if len(set(names)) != len(names):
+            raise ValueError("decoder list has duplicates")
+        return value
+
+    @property
+    def decoders(self) -> list[str]:
+        """Accepted decoder names (empty when only rules are checked)."""
+        if self.decoder is None:
+            return []
+        return [self.decoder] if isinstance(self.decoder, str) else list(self.decoder)
+
+
+class Author(_Strict):
+    agent: str | None = None
+    model: str | None = None
+    name: str | None = None
+    date: date
+
+
+class Reviewer(_Strict):
+    name: str
+    date: date
+    sha256: str | None = Field(
+        None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Content digest recorded by `profile approve`; a later edit makes it stale.",
+    )
+
+
+class Provenance(_Strict):
+    samples: list[str] = Field(min_length=1, description="source@version:path references.")
+    select: dict[str, Scalar] = Field(
+        default_factory=dict,
+        description="Only sample lines whose parsed fields equal these values are this log "
+        "type's reference, e.g. {type: utm, subtype: ips} in a file mixing several log types.",
+    )
+    authored_by: Author | None = None
+    reviewed_by: Reviewer | None = None
+
+    @field_validator("samples")
+    @classmethod
+    def _refs(cls, value: list[str]) -> list[str]:
+        for ref in value:
+            if not SAMPLE_REF_RE.match(ref):
+                raise ValueError(
+                    f"'{ref}' is not 'elastic-integrations@<commit>:<path>' "
+                    "or 'synthlog:samples/<path>'"
+                )
+        return value
+
+
+class Profile(_Strict):
+    """A vendor log type, e.g. fortinet.fortigate.utm_ips."""
+
+    id: str = Field(description="vendor.product.log_type, lowercase with underscores.")
+    vendor: str
+    product: str
+    log_type: str
+    version_ref: str | None = Field(None, description="Product version the format matches.")
+    revision: int = Field(1, ge=1, description="Increase on every change.")
+    status: Literal["draft", "validated", "approved"] = "draft"
+    description: str = ""
+    provenance: Provenance
+    time: TimeRules = Field(default_factory=TimeRules)
+    format: Format
+    representations: list[Format] = Field(
+        default_factory=list, description="Alternative representations, selected by name."
+    )
+    fields: list[FieldSpec] = Field(min_length=1)
+    event_types: list[EventType] = Field(default_factory=lambda: [EventType(name="default")])
+    pools: dict[str, list[PoolItem]] = Field(default_factory=dict)
+    edge_cases: list[EdgeCase] = Field(default_factory=list)
+    observes: list[Observe] = Field(default_factory=list)
+    validation: dict[str, SiemExpectation] = Field(
+        default_factory=dict, description="Expectations per SIEM, e.g. wazuh."
+    )
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, value: str) -> str:
+        if not PROFILE_ID_RE.match(value):
+            raise ValueError("id must be vendor.product.log_type (lowercase, digits, underscores)")
+        return value
+
+    @property
+    def family(self) -> str:
+        """vendor.product, the value devices refer to as profile_family."""
+        return ".".join(self.id.split(".")[:2])
+
+    @property
+    def representation_names(self) -> list[str]:
+        return [self.format.name, *(f.name for f in self.representations)]
+
+
+# --- cross-reference checks -----------------------------------------------------------------
+
+
+class ReferenceIssue(BaseModel):
+    path: str
+    message: str
+
+
+def _spec_refs(
+    spec: ValueSpec, path: str, fields: set[str], pools: set[str]
+) -> list[ReferenceIssue]:
+    issues = []
+    if spec.pool is not None and spec.pool not in pools:
+        issues.append(ReferenceIssue(path=f"{path}.pool", message=f"unknown pool '{spec.pool}'"))
+    refs = [spec.from_] if spec.from_ else []
+    refs += list(spec.match.values())
+    for ref in refs:
+        root, _, name = ref.partition(".")
+        if root == "event" and name not in fields:
+            issues.append(ReferenceIssue(path=path, message=f"'{ref}' refers to unknown field"))
+    for name in TEMPLATE_REF_RE.findall(spec.template or ""):
+        if name not in fields:
+            issues.append(
+                ReferenceIssue(path=f"{path}.template", message=f"unknown field '{{{name}}}'")
+            )
+    return issues
+
+
+def _field_deps(spec: ValueSpec) -> set[str]:
+    deps = set(TEMPLATE_REF_RE.findall(spec.template or ""))
+    for ref in [spec.from_, *spec.match.values()]:
+        if ref and ref.startswith("event."):
+            deps.add(ref.split(".", 1)[1])
+    return deps
+
+
+def _cycle(graph: dict[str, set[str]]) -> list[str] | None:
+    state: dict[str, int] = {}
+    stack: list[str] = []
+
+    def visit(node: str) -> list[str] | None:
+        state[node] = 1
+        stack.append(node)
+        for dep in sorted(graph.get(node, ())):
+            if state.get(dep) == 1:
+                return stack[stack.index(dep) :] + [dep]
+            if dep in graph and state.get(dep) is None and (found := visit(dep)):
+                return found
+        stack.pop()
+        state[node] = 2
+        return None
+
+    for node in graph:
+        if state.get(node) is None and (found := visit(node)):
+            return found
+    return None
+
+
+def check_references(profile: Profile) -> list[ReferenceIssue]:
+    """Checks that span several parts of a profile; empty list means consistent."""
+    issues: list[ReferenceIssue] = []
+    fields = [f.name for f in profile.fields]
+    field_set = set(fields)
+    pools = set(profile.pools)
+    seen: set[str] = set()
+    for i, name in enumerate(fields):
+        if name in seen:
+            issues.append(
+                ReferenceIssue(path=f"fields[{i}].name", message=f"duplicate field '{name}'")
+            )
+        seen.add(name)
+    for i, spec in enumerate(profile.fields):
+        issues += _spec_refs(spec, f"fields[{i}]", field_set, pools)
+
+    names = profile.representation_names
+    for i, name in enumerate(names):
+        if name in names[:i]:
+            where = "format.name" if i == 0 else f"representations[{i - 1}].name"
+            issues.append(ReferenceIssue(path=where, message=f"duplicate representation '{name}'"))
+    for r, fmt in enumerate([profile.format, *profile.representations]):
+        base = "format" if r == 0 else f"representations[{r - 1}]"
+        env = fmt.envelope
+        for key in ("severity", "hostname", "app_name", "procid", "msgid"):
+            spec = getattr(env, key)
+            if isinstance(spec, ValueSpec):
+                issues += _spec_refs(spec, f"{base}.envelope.{key}", field_set, pools)
+
+    event_names = [e.name for e in profile.event_types]
+    for i, event in enumerate(profile.event_types):
+        path = f"event_types[{i}]"
+        if not NAME_RE.match(event.name):
+            issues.append(ReferenceIssue(path=f"{path}.name", message="use lowercase snake_case"))
+        if event.name in event_names[:i]:
+            issues.append(ReferenceIssue(path=f"{path}.name", message=f"duplicate '{event.name}'"))
+        for key, spec in event.set.items():
+            if key not in field_set:
+                issues.append(ReferenceIssue(path=f"{path}.set.{key}", message="unknown field"))
+            issues += _spec_refs(spec, f"{path}.set.{key}", field_set, pools)
+        for key in [*(event.include or []), *event.exclude]:
+            if key not in field_set:
+                issues.append(ReferenceIssue(path=path, message=f"unknown field '{key}'"))
+
+    for i, case in enumerate(profile.edge_cases):
+        if case.field not in field_set:
+            issues.append(ReferenceIssue(path=f"edge_cases[{i}].field", message="unknown field"))
+        for name in case.event_types or []:
+            if name not in event_names:
+                issues.append(
+                    ReferenceIssue(path=f"edge_cases[{i}].event_types", message=f"unknown '{name}'")
+                )
+
+    for i, obs in enumerate(profile.observes):
+        path = f"observes[{i}]"
+        if obs.event_type not in event_names:
+            issues.append(ReferenceIssue(path=f"{path}.event_type", message="unknown event type"))
+        for key, spec in obs.set.items():
+            if key not in field_set:
+                issues.append(ReferenceIssue(path=f"{path}.set.{key}", message="unknown field"))
+            issues += _spec_refs(spec, f"{path}.set.{key}", field_set, pools)
+
+    graph = {f.name: _field_deps(f) for f in profile.fields}
+    if cycle := _cycle(graph):
+        issues.append(
+            ReferenceIssue(
+                path="fields", message="field references form a cycle: " + " -> ".join(cycle)
+            )
+        )
+    for i, event in enumerate(profile.event_types):  # overrides can add new dependencies
+        if not event.set:
+            continue
+        effective = {**graph, **{k: _field_deps(v) for k, v in event.set.items() if k in graph}}
+        if cycle := _cycle(effective):
+            issues.append(
+                ReferenceIssue(
+                    path=f"event_types[{i}].set",
+                    message="field references form a cycle: " + " -> ".join(cycle),
+                )
+            )
+
+    if profile.status == "approved" and profile.provenance.reviewed_by is None:
+        issues.append(
+            ReferenceIssue(
+                path="provenance.reviewed_by", message="approved profiles need a reviewer"
+            )
+        )
+    return issues

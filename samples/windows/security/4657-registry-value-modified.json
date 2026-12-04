@@ -1,0 +1,59 @@
+{
+    "events": [
+        {
+            "@timestamp": "2026-11-30T03:15:10.000Z",
+            "event": {
+                "code": "4657",
+                "kind": "event",
+                "provider": "Microsoft-Windows-Security-Auditing",
+                "original": "<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Security-Auditing' Guid='{54849625-5478-4994-A5BA-3E3B0328C30D}'/><EventID>4657</EventID><Version>0</Version><Level>4</Level><Task>12801</Task><Opcode>0</Opcode><Keywords>0x8020000000000000</Keywords><TimeCreated SystemTime='2026-11-30T03:15:10.0000000Z'/><EventRecordID>48214</EventRecordID><Correlation/><Execution ProcessID='712' ThreadID='2210'/><Channel>Security</Channel><Computer>FIN-LT-0231.corp.example.com</Computer><Security/></System><EventData><Data Name='SubjectUserSid'>S-1-5-21-3623811015-3361044348-30300820-1121</Data><Data Name='SubjectUserName'>it.admin</Data><Data Name='SubjectDomainName'>EXAMPLECORP</Data><Data Name='SubjectLogonId'>0x3e9b42</Data><Data Name='ObjectName'>\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run</Data><Data Name='ObjectValueName'>Updater</Data><Data Name='HandleId'>0x2a8</Data><Data Name='OperationType'>%%1904</Data><Data Name='OldValueType'>-</Data><Data Name='OldValue'>-</Data><Data Name='NewValueType'>%%1873</Data><Data Name='NewValue'>C:\\ProgramData\\Updater\\upd.exe</Data><Data Name='ProcessId'>0x1f40</Data><Data Name='ProcessName'>C:\\Windows\\System32\\reg.exe</Data></EventData></Event>",
+                "action": "Registry",
+                "outcome": "success"
+            },
+            "host": {
+                "name": "FIN-LT-0231.corp.example.com"
+            },
+            "log": {
+                "level": "information"
+            },
+            "winlog": {
+                "channel": "Security",
+                "computer_name": "FIN-LT-0231.corp.example.com",
+                "event_id": "4657",
+                "level": "information",
+                "opcode": "Info",
+                "process": {
+                    "pid": 712,
+                    "thread": {
+                        "id": 2210
+                    }
+                },
+                "provider_name": "Microsoft-Windows-Security-Auditing",
+                "record_id": 48214,
+                "time_created": "2026-11-30T03:15:10.000Z",
+                "version": 0,
+                "provider_guid": "{54849625-5478-4994-A5BA-3E3B0328C30D}",
+                "task": "Registry",
+                "keywords": [
+                    "Audit Success"
+                ],
+                "event_data": {
+                    "SubjectUserSid": "S-1-5-21-3623811015-3361044348-30300820-1121",
+                    "SubjectUserName": "it.admin",
+                    "SubjectDomainName": "EXAMPLECORP",
+                    "SubjectLogonId": "0x3e9b42",
+                    "ObjectName": "\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run",
+                    "ObjectValueName": "Updater",
+                    "HandleId": "0x2a8",
+                    "OperationType": "%%1904",
+                    "OldValueType": "-",
+                    "OldValue": "-",
+                    "NewValueType": "%%1873",
+                    "NewValue": "C:\\ProgramData\\Updater\\upd.exe",
+                    "ProcessId": "0x1f40",
+                    "ProcessName": "C:\\Windows\\System32\\reg.exe"
+                }
+            }
+        }
+    ]
+}

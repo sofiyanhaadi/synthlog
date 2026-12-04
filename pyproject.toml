@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "synthlog"
+dynamic = ["version"]
+description = "Synthetic security log generator"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["typer", "pydantic>=2", "pyyaml", "httpx"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+synthlog = "synthlog.cli.main:app"
+
+[tool.hatch.version]
+path = "src/synthlog/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/synthlog"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m \"not wazuh\""
+markers = ["wazuh: needs a live Wazuh manager (SYNTHLOG_WAZUH_URL and API credentials)"]

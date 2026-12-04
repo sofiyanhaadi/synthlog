@@ -1,0 +1,135 @@
+# FortiGate UTM IPS log (type=utm subtype=ips), FortiOS 7.x KV over syslog with a PRI header.
+# Built from `synthlog profile scaffold`, then completed by hand.
+id: fortinet.fortigate.utm_ips
+vendor: Fortinet
+product: FortiGate
+log_type: utm/ips
+version_ref: "FortiOS 7.4"
+revision: 2
+status: approved
+description: FortiGate IPS signature log. One line per detected or blocked IPS signature hit.
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-7-4.log
+    - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log
+    - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
+    - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
+  select: {type: utm, subtype: ips}
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-04, sha256: 3f9538fe43bc54beb3bf55b8c40724debd5c806789a8c766dbe20fdac64f3936}
+format:
+  envelope:
+    type: pri
+    facility: 23
+    severity: {from: event.level, map: {critical: 2, alert: 1, warning: 4, notice: 5, information: 6}}
+  body: {type: kv, quote_mode: strings}
+fields:
+  - {name: date, type: str, gen: time.local, fmt: "%Y-%m-%d", quote: never}
+  - {name: time, type: str, gen: time.local, fmt: "%H:%M:%S", quote: never}
+  - {name: devname, from: device.hostname}
+  - {name: devid, from: device.serial}
+  - {name: eventtime, type: int, gen: time.epoch_ns}
+  - {name: tz, from: device.tz_offset}
+  - {name: logid, const: "0419016384"}
+  - {name: type, const: utm}
+  - {name: subtype, const: ips}
+  - {name: eventtype, const: signature}
+  - {name: level, const: alert}
+  - {name: vd, const: root}
+  - {name: severity, pool: ips_signatures, attr: severity, match: {cve: activity.cve}}
+  - {name: srcip, type: ip, from: activity.src.ip}
+  - {name: srccountry, from: activity.src.country, default: Reserved}
+  - {name: dstip, type: ip, from: activity.dst.ip}
+  - {name: dstcountry, from: activity.dst.country, default: Reserved}
+  - {name: srcintf, const: port1}
+  - {name: srcintfrole, const: wan}
+  - {name: dstintf, const: port5}
+  - {name: dstintfrole, const: dmz}
+  - {name: sessionid, type: int, gen: int, args: {min: 1000, max: 2000000000}}
+  - {name: action, enum: [dropped, detected, reset, pass]}
+  - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
+  - {name: service, from: activity.dst.port, map: {"80": HTTP, "443": HTTPS, "22": SSH, "3389": RDP}}
+  - {name: policyid, type: int, pool: policies, attr: policyid}
+  - {name: poluuid, pool: policies, attr: poluuid}
+  - {name: policytype, const: policy}
+  - {name: attack, pool: ips_signatures, attr: name, match: {cve: activity.cve}}
+  - {name: srcport, type: int, from: activity.src.port}
+  - {name: dstport, type: int, from: activity.dst.port}
+  - {name: hostname, from: activity.dst.ip}
+  - {name: url, from: activity.url, default: "/"}
+  - {name: agent, from: activity.user_agent, optional: true}
+  - {name: httpmethod, enum: [GET, POST], optional: true}
+  - {name: direction, enum: [incoming, outgoing]}
+  - {name: attackid, type: int, pool: ips_signatures, attr: id, match: {cve: activity.cve}}
+  - {name: profile, pool: policies, attr: profile}
+  - {name: ref, template: "http://www.fortinet.com/ids/VID{attackid}"}
+  - {name: incidentserialno, type: int, gen: int, args: {min: 100000000, max: 999999999}}
+  - {name: msg, pool: ips_signatures, attr: msg, match: {cve: activity.cve}}
+  - {name: forwardedfor, pool: ips_signatures, attr: forwardedfor, match: {cve: activity.cve}, optional: true}
+  - {name: crscore, type: int, pool: ips_signatures, attr: crscore, match: {cve: activity.cve}}
+  - {name: craction, type: int, pool: ips_signatures, attr: craction, match: {cve: activity.cve}}
+  - {name: crlevel, pool: ips_signatures, attr: severity, match: {cve: activity.cve}}
+event_types:
+  - {name: utm_ips_signature}
+observes:
+  - activity: net.exploit
+    when: {device_inline: true}
+    event_type: utm_ips_signature
+    set:
+      action: {from: activity.outcome, map: {blocked: dropped, detected: detected}}
+  - activity: net.exploit
+    when: {device_inline: false}
+    event_type: utm_ips_signature
+    set:
+      action: detected
+pools:
+  ips_signatures:
+    - cve: CVE-2021-44228
+      name: Apache.Log4j.Error.Log.Remote.Code.Execution
+      id: 51006
+      severity: critical
+      msg: "applications3: Apache.Log4j.Error.Log.Remote.Code.Execution"
+      crscore: 50
+      craction: 4096
+      weight: 3
+      verified: true
+      source: synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
+    - name: Adobe.Flash.newfunction.Handling.Code.Execution
+      id: 23305
+      severity: critical
+      msg: "applications3: Adobe.Flash.newfunction.Handling.Code.Execution,"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-7-4.log
+    - name: HTTP.X-Forwarded-For.Header.XSS
+      id: 55823
+      severity: high
+      msg: "web_misc: HTTP.X-Forwarded-For.Header.XSS"
+      crscore: 30
+      craction: 8192
+      forwardedfor: "abcd0e.xff\"></script><script>alert(document.domain);</script>"
+      verified: true
+      source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log
+    - name: PHP.CGI.Argument.Injection
+      id: 31752
+      severity: high
+      msg: "web_server: PHP.CGI.Argument.Injection"
+      crscore: 30
+      craction: 8192
+      verified: true
+      source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
+  policies:
+    - {policyid: 12, poluuid: "5b2f7c1e-8d3a-51ef-9c4b-0a1b2c3d4e5f", profile: dmz-server-protect, verified: true, source: "synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log"}
+    - {policyid: 11, poluuid: "07689140-fad1-4833-93ff-a5fcfbdc3041", profile: Profile1, verified: true, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log"}
+    - {policyid: 222, poluuid: "abcdef00-1234-5678-9012-aabbccddeeff", profile: dps.ips.outbound, verified: true, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
+edge_cases:
+  - {field: url, value: "/a?b=\"quoted\"&c=%00", source: generic}
+  - {field: url, value: "/%70%68%70%70%61%74%68/%70%68%70?%2d%64+%61%6c%6c%6f%77%5f%75%72%6c%5f%69%6e%63%6c%75%64%65%3d%6f%6e+%2d%64+%73%61%66%65%5f%6d%6f%64%65%3d%6f%66%66", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
+  - {field: msg, value: "Administrator admin logged in successfully from https(192.0.2.10) a=b \"quoted\" c=", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-kv-edge.log"}
+  - {field: msg, value: "unterminated value with key=value inside", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-kv-edge.log"}
+  - {field: forwardedfor, value: "abcd0e.xff\"></script><script>alert(document.domain);</script>", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log"}
+validation:
+  # Wazuh picks v5 when devname is present and devid starts with FG (real serials do), and
+  # v6 otherwise (e.g. anonymized samples with devid="MYDEVID"). Both are FortiGate decoders.
+  wazuh: {decoder: [fortigate-firewall-v5, fortigate-firewall-v6]}

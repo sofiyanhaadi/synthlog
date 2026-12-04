@@ -1,0 +1,108 @@
+# FortiGate forward traffic log (type=traffic subtype=forward), FortiOS 7.x KV over syslog.
+# Built from `synthlog profile scaffold`, then completed by hand.
+id: fortinet.fortigate.traffic
+vendor: Fortinet
+product: FortiGate
+log_type: traffic
+version_ref: "FortiOS 7.4"
+revision: 2
+status: approved
+description: FortiGate forward traffic log. Accepted, closed and denied sessions through a policy.
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-7-4.log
+    - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
+  select: {type: traffic, subtype: forward}
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-04, sha256: 596e7792b3685c2ca5765142beec0d6e3f98ce48b9eeb98db534ec9ea13c6c20}
+format:
+  envelope:
+    type: pri
+    facility: 23
+    severity: {from: event.level, map: {critical: 2, alert: 1, warning: 4, notice: 5, information: 6}}
+  body: {type: kv, quote_mode: strings}
+fields:
+  - {name: date, type: str, gen: time.local, fmt: "%Y-%m-%d", quote: never}
+  - {name: time, type: str, gen: time.local, fmt: "%H:%M:%S", quote: never}
+  - {name: devname, from: device.hostname}
+  - {name: devid, from: device.serial}
+  - {name: eventtime, type: int, gen: time.epoch_ns}
+  - {name: tz, from: device.tz_offset}
+  - {name: logid, const: "0000000013"}
+  - {name: type, const: traffic}
+  - {name: subtype, const: forward}
+  - {name: level, const: notice}
+  - {name: vd, const: root}
+  - {name: srcip, type: ip, from: activity.src.ip}
+  - {name: srcport, type: int, from: activity.src.port}
+  - {name: srcintf, const: port1}
+  - {name: srcintfrole, const: wan}
+  - {name: dstip, type: ip, from: activity.dst.ip}
+  - {name: dstport, type: int, from: activity.dst.port}
+  - {name: dstintf, const: port5}
+  - {name: dstintfrole, const: dmz}
+  - {name: sessionid, type: int, gen: int, args: {min: 1000, max: 2000000000}}
+  - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
+  - {name: action, enum: [accept, close, deny]}
+  - {name: policyid, type: int, pool: policies, attr: policyid}
+  - {name: policytype, const: policy}
+  - {name: poluuid, pool: policies, attr: poluuid}
+  - {name: policyname, pool: policies, attr: policyname}
+  - {name: service, from: activity.dst.port, map: {"80": HTTP, "443": HTTPS, "22": SSH, "3389": RDP, "53": DNS, "123": NTP}}
+  - {name: srccountry, from: activity.src.country, default: Reserved}
+  - {name: dstcountry, from: activity.dst.country, default: Reserved}
+  - {name: trandisp, const: snat}
+  - {name: transip, type: ip, gen: ip, args: {cidr: 192.0.2.0/24}}
+  - {name: transport, type: int, from: activity.src.port}
+  - {name: duration, type: int, gen: int, args: {min: 1, max: 3600}}
+  - {name: sentbyte, type: int, gen: int, args: {min: 60, max: 2000000}}
+  - {name: rcvdbyte, type: int, gen: int, args: {min: 60, max: 5000000}}
+  - {name: sentpkt, type: int, gen: int, args: {min: 1, max: 2000}}
+  - {name: rcvdpkt, type: int, gen: int, args: {min: 1, max: 4000}}
+  - {name: appcat, const: unscanned}
+  - {name: crscore, type: int, const: 30}
+  - {name: craction, type: int, const: 131072}
+  - {name: crlevel, const: high}
+event_types:
+  - name: forward_accept
+    weight: 3
+    set: {action: accept}
+    exclude: [crscore, craction, crlevel]
+  - name: forward_close
+    weight: 6
+    set: {action: close}
+    exclude: [crscore, craction, crlevel]
+  - name: forward_deny
+    weight: 1
+    set:
+      action: deny
+      policyid: 0
+      trandisp: noop
+      duration: 0
+      sentbyte: 0
+      rcvdbyte: 0
+      sentpkt: 0
+      rcvdpkt: 0
+    exclude: [poluuid, policyname, transip, transport]
+observes:
+  - activity: net.connection
+    when: {outcome: allowed}
+    event_type: forward_accept
+  - activity: net.connection
+    when: {outcome: blocked}
+    event_type: forward_deny
+pools:
+  policies:
+    - {policyid: 1, poluuid: "1c7e5a40-6d2b-51ef-8a3c-0e9f1b2c3d4a", policyname: "Allow-WAN-to-DMZ", verified: false}
+    - {policyid: 2, poluuid: "2d8f6b51-7e3c-51ef-9b4d-1fa02c3d4e5b", policyname: "Allow-Web-Services", verified: false}
+edge_cases:
+  - {field: service, value: "udp/12302", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
+  - {field: service, value: "tcp/7680", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
+  - {field: policyname, value: pol1, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-unsanitized.log"}
+  - {field: devname, value: foo, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-unsanitized.log"}
+  - {field: devid, value: bar, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-unsanitized.log"}
+  - {field: policyname, value: "a \"quoted\" name=with equals", source: generic}
+validation:
+  # Wazuh picks v5 when devname is present and devid starts with FG (real serials do), and
+  # v6 otherwise (e.g. anonymized samples with devid="MYDEVID"). Both are FortiGate decoders.
+  wazuh: {decoder: [fortigate-firewall-v5, fortigate-firewall-v6]}

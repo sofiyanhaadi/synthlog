@@ -1,0 +1,54 @@
+# Test fixture modelled on the SPEC 4.1 example; the real library profile is built in Task 7.
+id: fortinet.fortigate.utm_ips
+vendor: Fortinet
+product: FortiGate
+log_type: utm/ips
+version_ref: "FortiOS 7.4"
+revision: 1
+status: approved
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-7-4.log
+    - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
+  select: {type: utm, subtype: ips}
+  authored_by: {agent: claude-code, model: "<model-id>", date: 2026-11-30}
+  reviewed_by: {name: "<reviewer>", date: 2026-11-30}
+format:
+  envelope:
+    type: pri
+    facility: 23
+    severity: {from: event.level, map: {critical: 2, alert: 1, warning: 4, notice: 5, information: 6}}
+  body: {type: kv, quote_mode: strings}
+fields:
+  - {name: date, gen: time.local, fmt: "%Y-%m-%d", quote: never}
+  - {name: time, gen: time.local, fmt: "%H:%M:%S", quote: never}
+  - {name: devname, from: device.hostname}
+  - {name: devid, from: device.serial}
+  - {name: eventtime, gen: time.epoch_ns, type: int}
+  - {name: tz, from: device.tz_offset}
+  - {name: logid, const: "0419016384"}
+  - {name: type, const: utm}
+  - {name: subtype, const: ips}
+  - {name: level, const: alert}
+  - {name: srcip, from: activity.src.ip, type: ip}
+  - {name: dstip, from: activity.dst.ip, type: ip}
+  - {name: action, enum: [detected, dropped, reset, pass]}
+  - {name: attack, pool: ips_signatures, attr: name, match: {cve: activity.cve}}
+  - {name: attackid, pool: ips_signatures, attr: id, match: {cve: activity.cve}, type: int}
+  - {name: url, from: activity.url, optional: true}
+event_types:
+  - name: utm_ips_signature
+    set: {level: alert}
+observes:
+  - activity: net.exploit
+    when: {device_inline: true}
+    event_type: utm_ips_signature
+    set:
+      action: {from: activity.outcome, map: {blocked: dropped, detected: detected}}
+pools:
+  ips_signatures:
+    - {cve: CVE-2021-44228, name: "Apache.Log4j.Error.Log.Remote.Code.Execution", id: 51006, severity: critical, verified: true}
+edge_cases:
+  - {field: url, value: "/a?b=\"quoted\"&c=%00", source: generic}
+validation:
+  wazuh: {decoder: fortigate-firewall-v5}
