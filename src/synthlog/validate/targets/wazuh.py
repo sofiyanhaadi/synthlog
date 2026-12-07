@@ -21,6 +21,7 @@ USER_ENV = "WAZUH_API_USER"
 PASSWORD_ENV = "WAZUH_API_PASSWORD"
 TIMEOUT = 10.0
 LOCATION = "synthlog"
+LOG_FORMAT = "syslog"
 
 # Tests set this to an httpx.MockTransport; production leaves it None (real network).
 TRANSPORT: httpx.BaseTransport | None = None
@@ -35,6 +36,16 @@ class LogtestResult:
     rule_id: str | None = None
     rule_level: int | None = None
     rule_description: str | None = None
+    data: dict[str, Any] | None = None  # decoded fields (`output.data`)
+
+    def has_field(self, path: str) -> bool:
+        """True when the dotted `path` was decoded with a non-empty value."""
+        node: Any = self.data
+        for part in path.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return False
+            node = node[part]
+        return node not in (None, "", [], {})
 
     def matched(self, accepted: list[str]) -> str | None:
         """The accepted decoder this line was decoded by (as name or parent), if any."""
@@ -134,9 +145,19 @@ class WazuhClient:
         data = body.get("data")
         return data if isinstance(data, dict) else {}
 
-    def logtest(self, line: str) -> LogtestResult:
-        """Run one line through `/logtest`, reusing the logtest session."""
-        payload: dict[str, Any] = {"event": line, "log_format": "syslog", "location": LOCATION}
+    def logtest(
+        self, line: str, log_format: str | None = None, location: str | None = None
+    ) -> LogtestResult:
+        """Run one line through `/logtest`, reusing the logtest session.
+
+        `log_format` and `location` default to `syslog` and `synthlog`; a profile names others in
+        `validation.wazuh` (Windows events: `eventchannel` and `EventChannel`).
+        """
+        payload: dict[str, Any] = {
+            "event": line,
+            "log_format": log_format or LOG_FORMAT,
+            "location": location or LOCATION,
+        }
         if self._session:
             payload["token"] = self._session
         body = self._send("PUT", "/logtest", headers=self._headers(), json=payload)
@@ -152,13 +173,29 @@ class WazuhClient:
         rule = rule if isinstance(rule, dict) else {}
         level = rule.get("level")
         rule_id = rule.get("id")
+        fields = output.get("data")
         return LogtestResult(
             decoder=_text(decoder.get("name")),
             parent=_text(decoder.get("parent")),
             rule_id=_text(rule_id),
             rule_level=level if isinstance(level, int) else None,
             rule_description=_text(rule.get("description")),
+            data=fields if isinstance(fields, dict) else None,
         )
+
+    def rules(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Rule definitions by ID (`GET /rules`); IDs the manager does not have are left out."""
+        if not ids:
+            return {}
+        params = {"rule_ids": ",".join(ids), "limit": len(ids)}
+        try:
+            body = self._send("GET", "/rules", headers=self._headers(), params=params)
+        except SendError as exc:
+            if "No rule was returned" in str(exc):
+                return {}
+            raise
+        items = (body.get("data") or {}).get("affected_items") or []
+        return {str(r.get("id")): r for r in items if isinstance(r, dict)}
 
     def close(self) -> None:
         """Drop the logtest session (best effort) and close the connection."""

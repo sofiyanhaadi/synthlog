@@ -1,0 +1,186 @@
+# PAN-OS TRAFFIC log: 115 comma-separated columns (PAN-OS 11.0 layout), RFC 3164 header, default
+# syslog forwarding. Built from `synthlog profile scaffold`, then completed by hand: column names
+# follow the PAN-OS syslog field reference.
+# Column count: 115. The shape check compares only against sample lines with 115 columns; the
+# samples also hold older (65, 78 columns) and newer (117 columns) layouts, which it ignores.
+id: panw.panos.traffic
+vendor: Palo Alto Networks
+product: PAN-OS
+log_type: traffic
+version_ref: "PAN-OS 11.0"
+revision: 1
+status: approved
+description: PAN-OS TRAFFIC log. Ended sessions (end) and sessions refused by policy (drop, deny).
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-traffic-sample.log
+  select: {type: TRAFFIC}
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: 5d3703deb0e5ee76851f75f16d4e17d5b3130117c5a8c95832c2e6265028398e}
+format:
+  envelope: {type: rfc3164, facility: 1, severity: 6}
+  body: {type: csv}
+fields:
+  - {name: future_use, type: int, const: 1}
+  - {name: receive_time, gen: time.local, fmt: "%Y/%m/%d %H:%M:%S"}
+  - {name: serial, from: device.serial}
+  - {name: type, const: TRAFFIC}
+  - {name: subtype, enum: [end, drop, deny]}
+  - {name: config_version, type: int, const: 2562}
+  - {name: generated_time, gen: time.local, fmt: "%Y/%m/%d %H:%M:%S"}
+  - {name: src_ip, type: ip, from: activity.src.ip}
+  - {name: dst_ip, type: ip, from: activity.dst.ip}
+  - {name: nat_src_ip, type: ip, const: 0.0.0.0}
+  - {name: nat_dst_ip, type: ip, from: activity.dst.ip}
+  - {name: rule, const: Inbound-DMZ-Web}
+  - {name: src_user, from: activity.src.user, default: ""}
+  - {name: dst_user, const: ""}
+  - {name: app, from: activity.dst.port, map: {"80": web-browsing, "443": ssl, "22": ssh, "3389": ms-rdp}, default: web-browsing}
+  - {name: vsys, const: vsys1}
+  - {name: from_zone, const: untrust}
+  - {name: to_zone, const: dmz}
+  - {name: inbound_if, const: ethernet1/1}
+  - {name: outbound_if, const: ethernet1/3}
+  - {name: log_action, const: Log-Forwarding-SIEM}
+  - {name: logged_time, gen: time.local, fmt: "%Y/%m/%d %H:%M:%S"}
+  - {name: session_id, type: int, gen: int, args: {min: 1000, max: 2000000000}}
+  - {name: repeat_count, type: int, const: 1}
+  - {name: src_port, type: int, from: activity.src.port}
+  - {name: dst_port, type: int, from: activity.dst.port}
+  - {name: nat_src_port, type: int, const: 0}
+  - {name: nat_dst_port, type: int, from: activity.dst.port}
+  - {name: flags, const: "0x40041c"}
+  - {name: proto, from: activity.proto}
+  - {name: action, const: allow}
+  - {name: bytes, type: int, gen: int, args: {min: 120, max: 7000000}}
+  - {name: bytes_sent, type: int, gen: int, args: {min: 60, max: 2000000}}
+  - {name: bytes_received, type: int, gen: int, args: {min: 60, max: 5000000}}
+  - {name: packets, type: int, gen: int, args: {min: 2, max: 4000}}
+  - {name: start_time, gen: time.local, fmt: "%Y/%m/%d %H:%M:%S"}
+  - {name: elapsed, type: int, gen: int, args: {min: 1, max: 3600}}
+  - {name: url_category, const: any}
+  - {name: future_use2, const: ""}
+  - {name: seqno, type: int, gen: int, args: {min: 7000000000000000000, max: 7400000000000000000}}
+  - {name: action_flags, const: "0x8000000000000000"}
+  - {name: src_location, const: 198.51.100.0-198.51.100.255}
+  - {name: dst_location, const: 10.0.0.0-10.255.255.255}
+  - {name: future_use3, const: ""}
+  - {name: packets_sent, type: int, gen: int, args: {min: 1, max: 2000}}
+  - {name: packets_received, type: int, gen: int, args: {min: 1, max: 2000}}
+  - {name: end_reason, const: tcp-fin}
+  - {name: dg_hier_1, type: int, const: 0}
+  - {name: dg_hier_2, type: int, const: 0}
+  - {name: dg_hier_3, type: int, const: 0}
+  - {name: dg_hier_4, type: int, const: 0}
+  - {name: vsys_name, const: ""}
+  - {name: device_name, from: device.hostname}
+  - {name: action_source, const: from-policy}
+  - {name: src_vm_uuid, const: ""}
+  - {name: dst_vm_uuid, const: ""}
+  - {name: imsi, type: int, const: 0}
+  - {name: imei, const: ""}
+  - {name: parent_session_id, type: int, const: 0}
+  - {name: parent_session_start, const: ""}
+  - {name: tunnel, const: N/A}
+  - {name: sctp_assoc_id, type: int, const: 0}
+  - {name: sctp_chunks, type: int, const: 0}
+  - {name: sctp_chunks_sent, type: int, const: 0}
+  - {name: sctp_chunks_received, type: int, const: 0}
+  - {name: rule_uuid, gen: uuid}
+  - {name: http2_connection, type: int, const: 0}
+  - {name: link_change_count, type: int, const: 0}
+  - {name: policy_id, const: ""}
+  - {name: link_switches, const: ""}
+  - {name: sdwan_cluster, const: ""}
+  - {name: sdwan_device_type, const: ""}
+  - {name: sdwan_cluster_type, const: ""}
+  - {name: sdwan_site, const: ""}
+  - {name: dynusergroup_name, const: ""}
+  - {name: xff_ip, const: ""}
+  - {name: src_category, const: ""}
+  - {name: src_profile, const: ""}
+  - {name: src_model, const: ""}
+  - {name: src_vendor, const: ""}
+  - {name: src_os_family, const: ""}
+  - {name: src_os_version, const: ""}
+  - {name: src_host, const: ""}
+  - {name: src_mac, const: ""}
+  - {name: dst_category, const: ""}
+  - {name: dst_profile, const: ""}
+  - {name: dst_model, const: ""}
+  - {name: dst_vendor, const: ""}
+  - {name: dst_os_family, const: ""}
+  - {name: dst_os_version, const: ""}
+  - {name: dst_host, const: ""}
+  - {name: dst_mac, const: ""}
+  - {name: container_id, const: ""}
+  - {name: pod_namespace, const: ""}
+  - {name: pod_name, const: ""}
+  - {name: src_edl, const: ""}
+  - {name: dst_edl, const: ""}
+  - {name: host_id, const: ""}
+  - {name: serial_number, const: ""}
+  - {name: src_dag, const: ""}
+  - {name: dst_dag, const: ""}
+  - {name: session_owner, const: ""}
+  - {name: high_res_timestamp, gen: time.iso_local}
+  - {name: nssai_sst, const: ""}
+  - {name: nssai_sd, const: ""}
+  - {name: app_subcategory, const: internet-utility}
+  - {name: app_category, const: networking}
+  - {name: app_technology, const: browser-based}
+  - {name: app_risk, type: int, const: 4}
+  - {name: app_characteristics, const: "used-by-malware,able-to-transfer-file,has-known-vulnerability,tunnel-other-application,pervasive-use"}
+  - {name: app_container, const: ""}
+  - {name: tunneled_app, from: event.app}
+  - {name: is_saas, const: "no"}
+  - {name: is_sanctioned, const: "no"}
+  - {name: is_offloaded, type: int, const: 0}
+event_types:
+  - name: traffic_end
+    weight: 6
+    set:
+      subtype: end
+      action: allow
+      end_reason: tcp-fin
+  - name: traffic_drop
+    weight: 2
+    set:
+      subtype: drop
+      action: drop
+      end_reason: policy-deny
+      bytes: 0
+      bytes_sent: 0
+      bytes_received: 0
+      packets: 0
+      packets_sent: 0
+      packets_received: 0
+      elapsed: 0
+  - name: traffic_deny
+    weight: 2
+    set:
+      subtype: deny
+      action: deny
+      end_reason: policy-deny
+      bytes: 0
+      bytes_sent: 0
+      bytes_received: 0
+      packets: 0
+      packets_sent: 0
+      packets_received: 0
+      elapsed: 0
+observes:
+  - activity: net.connection
+    when: {outcome: allowed}
+    event_type: traffic_end
+  - activity: net.connection
+    when: {outcome: blocked}
+    event_type: traffic_deny
+edge_cases:
+  - {field: src_user, value: "EXAMPLECORP\\jdoe", source: generic}
+  - {field: src_user, value: " leading and trailing space ", source: generic}
+  - {field: rule, value: "Allow web, then log", source: generic}
+  - {field: rule, value: "Rule \"quoted\"", source: generic}
+  - {field: rule, value: "host/555-1212.example.com", source: elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-traffic-sample.log}
+validation:
+  wazuh: {decoder: paloalto}

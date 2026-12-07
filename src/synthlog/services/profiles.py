@@ -190,11 +190,12 @@ def scaffold(
     vendor: str | None = None,
     product: str | None = None,
     log_type: str | None = None,
+    version_ref: str | None = None,
     override: bool = False,
     force: bool = False,
     workspace: str | None = None,
 ) -> ScaffoldResult:
-    """Write a draft profile built from KV sample lines."""
+    """Write a draft profile built from KV, CSV, JSON or Winlogbeat samples."""
     if not inputs:
         raise InputError("give at least one sample ref or file")
     if not PROFILE_ID_RE.match(profile_id):
@@ -208,6 +209,7 @@ def scaffold(
         vendor=vendor,
         product=product,
         log_type=log_type,
+        version_ref=version_ref,
     )
     if override:
         base = Path(resolve(workspace).path) / "profiles"

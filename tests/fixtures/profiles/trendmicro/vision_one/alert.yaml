@@ -1,0 +1,174 @@
+# Golden-test fixture: trendmicro.vision_one.alert with a third detection model whose texts need
+# JSON escaping (quote, backslash, non-ASCII), picked at random instead of by the activity.
+# The model is made up for the test and never appears in the library profile.
+id: trendmicro.vision_one.alert
+vendor: Trend Micro
+product: Trend Micro Vision One
+log_type: alert
+version_ref: Workbench alert schema 1.11
+revision: 1
+status: validated
+description: Vision One Workbench alert from the Sophisticated Alert Engine. One line per alert, with the affected host and account and the indicators that matched.
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/trend_micro_vision_one/data_stream/alert/_dev/test/pipeline/test-pipeline-alert.log
+    - synthlog:samples/trend_micro_vision_one/alert/v1-alert-encoded-powershell.log
+  select: {alertProvider: SAE}
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
+format:
+  envelope: {type: none}
+  body: {type: json}
+fields:
+  # Parts of the alert id, `WB-<tenant>-<yyyymmdd>-<sequence>`, and ids that other fields repeat.
+  - {name: _tenant, internal: true, from: device.tenant_id}
+  - {name: _day, internal: true, gen: time.utc, fmt: "%Y%m%d"}
+  - {name: _seq, internal: true, gen: counter, args: {width: 5}}
+  - {name: _rule_id, internal: true, gen: uuid}
+  - {name: _filter1_id, internal: true, gen: uuid}
+  - {name: _filter2_id, internal: true, gen: uuid}
+  - {name: _filter1_time, internal: true, gen: time.iso, args: {offset_s: -300, jitter_s: 120}}
+  - {name: _filter2_time, internal: true, gen: time.iso, args: {offset_s: -240, jitter_s: 120}}
+  - {name: schemaVersion, const: "1.11"}
+  - {name: id, template: "WB-{_tenant}-{_day}-{_seq}"}
+  - {name: investigationStatus, enum: [New, In Progress]}
+  - {name: workbenchLink, template: "https://portal.xdr.trendmicro.com/index.html#/workbench?workbenchId={id}"}
+  - {name: alertProvider, const: SAE}
+  - {name: model, pool: models, attr: model}
+  - {name: score, type: int, pool: models, attr: score, match: {model: event.model}}
+  - {name: severity, pool: models, attr: severity, match: {model: event.model}}
+  - {name: createdDateTime, gen: time.utc, fmt: "%Y-%m-%dT%H:%M:%SZ"}
+  - {name: updatedDateTime, gen: time.utc, fmt: "%Y-%m-%dT%H:%M:%SZ", args: {offset_s: 60, jitter_s: 540}}
+  # One host and one account, so these counts are fixed.
+  - {name: impactScope.desktopCount, type: int, const: 1}
+  - {name: impactScope.serverCount, type: int, const: 0}
+  - {name: impactScope.accountCount, type: int, const: 1}
+  - {name: impactScope.emailAddressCount, type: int, const: 0}
+  - name: impactScope.entities
+    list:
+      - object:
+          entityType: account
+          entityValue: {from: user.name}
+          entityId: {from: user.name}
+          relatedEntities: [{from: host.guid}]
+          relatedIndicatorIds: []
+          provenance: [Alert]
+      - object:
+          entityType: host
+          entityValue:
+            object:
+              guid: {from: host.guid}
+              name: {from: host.name}
+              ips: [{from: host.ip}]
+          entityId: {from: host.guid}
+          relatedEntities: [{from: user.name}]
+          relatedIndicatorIds: [1, 2, 3, 4]
+          provenance: [Alert]
+  - {name: description, pool: models, attr: description, match: {model: event.model}}
+  - name: matchedRules
+    list:
+      - object:
+          id: {from: event._rule_id}
+          name: {pool: models, attr: rule_name, match: {model: event.model}}
+          matchedFilters:
+            list:
+              - object:
+                  id: {from: event._filter1_id}
+                  name: {pool: models, attr: f1_name, match: {model: event.model}}
+                  matchedDateTime: {from: event._filter1_time}
+                  mitreTechniqueIds: {pool: models, attr: f1_mitre, match: {model: event.model}, split: ","}
+                  matchedEvents:
+                    list:
+                      - object:
+                          uuid: {gen: uuid}
+                          matchedDateTime: {from: event._filter1_time}
+                          type: {pool: models, attr: f1_event_type, match: {model: event.model}, omit_empty: true}
+              - object:
+                  id: {from: event._filter2_id}
+                  name: {pool: models, attr: f2_name, match: {model: event.model}}
+                  matchedDateTime: {from: event._filter2_time}
+                  mitreTechniqueIds: {pool: models, attr: f2_mitre, match: {model: event.model}, split: ","}
+                  matchedEvents:
+                    list:
+                      - object:
+                          uuid: {gen: uuid}
+                          matchedDateTime: {from: event._filter2_time}
+                          type: {pool: models, attr: f2_event_type, match: {model: event.model}, omit_empty: true}
+  - name: indicators
+    list:
+      - object:
+          id: 1
+          type: command_line
+          field: objectCmd
+          value: {from: activity.command_line}
+          relatedEntities: [{from: host.guid}]
+          provenance: [Alert]
+          filterIds: [{from: event._filter1_id}]
+      - object:
+          id: 2
+          type: command_line
+          field: processCmd
+          value: {from: activity.parent.command_line}
+          relatedEntities: [{from: host.guid}]
+          provenance: [Alert]
+          filterIds: [{from: event._filter1_id}]
+      - object:
+          id: 3
+          type: fullpath
+          field: objectFilePath
+          value: {from: activity.image}
+          relatedEntities: [{from: host.guid}]
+          provenance: [Alert]
+          filterIds: [{from: event._filter1_id}]
+      - object:
+          id: 4
+          type: file_sha1
+          field: objectFileHashSha1
+          value: {from: activity.sha1}
+          relatedEntities: [{from: host.guid}]
+          provenance: [Alert]
+          filterIds: [{from: event._filter1_id}]
+event_types:
+  - {name: default}
+# Detection models seen in the samples. A model brings its score, severity, description, rule
+# and the two filters that matched (with MITRE technique ids and the telemetry type of the
+# matched event, when the sample has one). Models of other layouts (the spearphishing "Possible
+# APT Attack", which is built on email entities) are left out on purpose.
+pools:
+  models:
+    - model: Credential Dumping via Mimikatz
+      description: A user obtained account logon information that can be used to access remote systems via Mimikatz.
+      score: 64
+      severity: high
+      rule_name: Potential Credential Dumping via Mimikatz
+      f1_name: Possible Credential Dumping via Mimikatz
+      f1_mitre: "V9.T1123.001,V9.T1124.002,V9.T1125"
+      f2_name: Possible Credential Dumping via Mimikatz
+      f2_mitre: "V9.T1123.001,V9.T1124.002,V9.T1125"
+      verified: true
+      source: elastic-integrations@7500e656:packages/trend_micro_vision_one/data_stream/alert/_dev/test/pipeline/test-pipeline-alert.log
+    - model: Suspicious Encoded PowerShell Spawned by Office Application
+      description: Microsoft Word spawned a hidden PowerShell process with an encoded command that downloads and runs a remote script. This is common in macro-based malware delivery.
+      score: 72
+      severity: high
+      rule_name: Office Application Spawning Encoded PowerShell
+      f1_name: Encoded PowerShell Command Execution
+      f1_mitre: "V9.T1059.001,V9.T1027"
+      f1_event_type: TELEMETRY_PROCESS
+      f2_name: PowerShell Download From Remote Host
+      f2_mitre: V9.T1105
+      f2_event_type: TELEMETRY_INTERNET
+      verified: true
+      source: synthlog:samples/trend_micro_vision_one/alert/v1-alert-encoded-powershell.log
+    - model: 'Fixture "Quoted" Model \ Escapes'
+      description: 'Backslash C:\Temp\x, quote " and non-ASCII: café 日本語.'
+      score: 10
+      severity: low
+      rule_name: Fixture rule
+      f1_name: Fixture filter one
+      f1_mitre: V9.T0000
+      f2_name: Fixture filter two
+      f2_mitre: V9.T0001
+      verified: false
+validation:
+  wazuh:
+    note: Wazuh has no built-in Vision One decoder or rules (only trend-osce for OfficeScan); the JSON is decoded generically by the json decoder. Vision One decoders and rules are a separate task in the Wazuh repo, so this profile sets no decoder and `profile validate --wazuh` has nothing to check.

@@ -1,0 +1,218 @@
+# Sysmon log (provider Microsoft-Windows-Sysmon, channel Microsoft-Windows-Sysmon/Operational) in
+# two representations: `xml` (default) and `wazuh_eventchannel` (see `representations` below).
+# `xml` is one XML event per line, the way EvtRender and Winlogbeat's `event.original` write it.
+# Events: 1 (process create), 3 (network connect), 11 (file create).
+#
+# Field names: `System.<Element>[.<Attribute>]` fill the System section; `e<ID>.<Name>` is the
+# EventData item `<Data Name='Name'>` of event <ID>. An event type takes `System.*` and its own
+# `e<ID>.*` group. `e<ID>._<name>` fields are internal (not written): they hold values that
+# other fields read through `{...}` templates.
+#
+# Schema: the Elastic sysmon_operational samples have event 1 and 3 at version 5 and the bundled
+# event 11 sample at version 2, with Task equal to the event ID. The EventData items of each
+# event follow the message templates of the installed Sysmon (`wevtutil`, see
+# src/synthlog/data/windows_messages.json: `Microsoft-Windows-Sysmon` 1 v5, 3 v5, 11 v2).
+#
+# Event 1: OriginalFileName is in the sample lines with it (1 of 4 originals; the other three
+# have none, which would shift the later `%n` of the message, so the profile always writes it).
+# ParentUser is the last item of the template; one Elastic line without `event.original` has it
+# ('-'), so it is written here with the user's name (the parent runs under the same account).
+#
+# Known differences from the samples:
+# - UtcTime: Sysmon writes three fraction digits; the engine has no millisecond format, so
+#   `%f` writes six. The shape check classes both as the same string shape.
+# - ProcessGuid, LogonGuid and ParentProcessGuid: random version-4 UUIDs in braces, not Sysmon's
+#   own GUID layout (the samples have `{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}` text, same shape).
+# - Hashes: SHA1 only, as in the samples (the activity has no other hash).
+# - Event 3 hostnames are empty (the samples have a name in some events; `SourceHostname` and
+#   `DestinationHostname` are always written, so the message positions stay right).
+# - Execution.ProcessID (the Sysmon service's pid) and ProcessId values are random, not from a
+#   sample (the bundled event 11 sample has 3120 and 7412).
+#
+# Security element: Sysmon writes `<Security UserID='S-1-5-18'/>` (in both samples). The XML body
+# writes the attribute. The `wazuh_eventchannel` body has no key for `Security` (the renderer
+# writes no key for it, as for `Correlation`), so the attribute is not in the JSON. Whether the
+# Wazuh agent writes this attribute is NOT verified: no Wazuh sample of Sysmon exists here.
+id: microsoft.windows.sysmon
+vendor: Microsoft
+product: Microsoft Windows
+log_type: sysmon
+version_ref: Sysmon event schema of the samples (event 1 and 3 version 5, event 11 version 2)
+revision: 1
+status: approved
+description: Sysmon events as XML, one per line, from an EXAMPLECORP endpoint (process create, network connect, file create).
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json
+    - synthlog:samples/windows/sysmon/11-file-create.json
+  authored_by: {agent: claude-code, model: claude-haiku-5-5, date: 2026-12-07}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: 3c0eed150b37ed4eacae503013e652e033ff9d311ac051539e81979864d7c118}
+format:
+  name: xml
+  envelope: {type: none}
+  body: {type: xml}
+representations:
+  # The same events as the JSON line the Wazuh agent sends for an EventChannel event. No second
+  # field list: the System fields and the `e<ID>.<Name>` items above are renamed to the agent's
+  # camelCase keys, `severityValue` is derived from Keywords, and `message` is filled from the
+  # stored Windows message template of the event. The reference lines are our own EXAMPLECORP
+  # samples.
+  - name: wazuh_eventchannel
+    envelope: {type: none}
+    body: {type: json, style: wazuh_eventchannel}
+    samples:
+      - synthlog:samples/windows/wazuh_eventchannel/sysmon.jsonl
+fields:
+  - {name: System.Provider.Name, const: Microsoft-Windows-Sysmon}
+  - {name: System.Provider.Guid, const: "{5770385f-c22a-43e0-bf4c-06f5698ffbd9}"}
+  # The base values are those of event 1; the other event types set their own in `set`.
+  - {name: System.EventID, type: int, const: 1}
+  - {name: System.Version, type: int, const: 5}
+  - {name: System.Level, type: int, const: 4}
+  - {name: System.Task, type: int, const: 1}
+  - {name: System.Opcode, type: int, const: 0}
+  - {name: System.Keywords, const: "0x8000000000000000"}
+  # Seven fractional digits, as Windows writes the time.
+  - {name: System.TimeCreated.SystemTime, gen: time.utc, fmt: "%Y-%m-%dT%H:%M:%S.%f0Z"}
+  - {name: System.EventRecordID, type: int, gen: counter, args: {start: 48215}}
+  # The Sysmon service's process and a thread of it: random, not from a sample.
+  - {name: System.Execution.ProcessID, type: int, gen: int, args: {min: 800, max: 4000}}
+  - {name: System.Execution.ThreadID, type: int, gen: int, args: {min: 100, max: 9999}}
+  - {name: System.Channel, const: "Microsoft-Windows-Sysmon/Operational"}
+  - {name: System.Computer, from: host.fqdn}
+  - {name: System.Security.UserID, const: S-1-5-18}
+  # 1: process create. The process is `activity.*` (the same keys as the Vision One alert).
+  - {name: e1._account, internal: true, from: user.account}
+  - {name: e1._domain, internal: true, from: user.domain}
+  - {name: e1._sha1, internal: true, from: activity.sha1}
+  - {name: e1._pguid, internal: true, gen: uuid}
+  - {name: e1._lguid, internal: true, gen: uuid}
+  - {name: e1._parent_guid, internal: true, gen: uuid}
+  - {name: e1.RuleName, const: "-"}
+  - {name: e1.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%f"}
+  - {name: e1.ProcessGuid, template: "{{e1._pguid}}"}
+  - {name: e1.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
+  - {name: e1.Image, from: activity.image}
+  - {name: e1.FileVersion, pool: process_metadata, attr: file_version, match: {image: activity.image}}
+  - {name: e1.Description, pool: process_metadata, attr: description, match: {image: activity.image}}
+  - {name: e1.Product, pool: process_metadata, attr: product, match: {image: activity.image}}
+  - {name: e1.Company, pool: process_metadata, attr: company, match: {image: activity.image}}
+  - {name: e1.OriginalFileName, pool: process_metadata, attr: original_file_name, match: {image: activity.image}}
+  - {name: e1.CommandLine, from: activity.command_line}
+  - {name: e1.CurrentDirectory, const: 'C:\Windows\system32\'}
+  - {name: e1.User, template: "{e1._domain}\\{e1._account}"}
+  - {name: e1.LogonGuid, template: "{{e1._lguid}}"}
+  - {name: e1.LogonId, gen: hex, args: {length: 5, prefix: "0x", pad: false}}
+  - {name: e1.TerminalSessionId, type: int, gen: int, args: {min: 1, max: 2}}
+  - {name: e1.IntegrityLevel, pool: process_metadata, attr: integrity_level, match: {image: activity.image}}
+  - {name: e1.Hashes, template: "SHA1={e1._sha1}"}
+  - {name: e1.ParentProcessGuid, template: "{{e1._parent_guid}}"}
+  - {name: e1.ParentProcessId, type: int, gen: int, args: {min: 500, max: 9999}}
+  - {name: e1.ParentImage, pool: parent_images, attr: image, match: {detect: activity.detect}}
+  - {name: e1.ParentCommandLine, from: activity.parent.command_line}
+  - {name: e1.ParentUser, template: "{e1._domain}\\{e1._account}"}
+  # 3: network connect. The source is the endpoint; the destination is `activity.dst.*`.
+  - {name: e3._account, internal: true, from: user.account}
+  - {name: e3._domain, internal: true, from: user.domain}
+  - {name: e3._pguid, internal: true, gen: uuid}
+  - {name: e3.RuleName, const: ""}
+  - {name: e3.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%f"}
+  - {name: e3.ProcessGuid, template: "{{e3._pguid}}"}
+  - {name: e3.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
+  - {name: e3.Image, from: activity.image}
+  - {name: e3.User, template: "{e3._domain}\\{e3._account}"}
+  - {name: e3.Protocol, from: activity.proto}
+  - {name: e3.Initiated, const: "true"}
+  - {name: e3.SourceIsIpv6, const: "false"}
+  - {name: e3.SourceIp, type: ip, from: host.ip}
+  - {name: e3.SourceHostname, const: ""}
+  - {name: e3.SourcePort, type: int, from: activity.src.port}
+  - {name: e3.SourcePortName, const: ""}
+  - {name: e3.DestinationIsIpv6, const: "false"}
+  - {name: e3.DestinationIp, type: ip, from: activity.dst.ip}
+  - {name: e3.DestinationHostname, const: ""}
+  - {name: e3.DestinationPort, type: int, from: activity.dst.port}
+  - {name: e3.DestinationPortName, pool: destination_ports, attr: name, match: {port: activity.dst.port}}
+  # 11: file create. The writer is the activity's process; the file is under the user's profile.
+  - {name: e11._account, internal: true, from: user.account}
+  - {name: e11._domain, internal: true, from: user.domain}
+  - {name: e11._pguid, internal: true, gen: uuid}
+  - {name: e11.RuleName, const: "-"}
+  - {name: e11.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%f"}
+  - {name: e11.ProcessGuid, template: "{{e11._pguid}}"}
+  - {name: e11.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
+  - {name: e11.Image, from: activity.image}
+  - {name: e11.TargetFilename, template: "C:\\Users\\{e11._account}\\AppData\\Local\\Temp\\upd.exe"}
+  - {name: e11.CreationUtcTime, template: "{e11.UtcTime}"}
+  - {name: e11.User, template: "{e11._domain}\\{e11._account}"}
+event_types:
+  - name: process_create
+    weight: 5
+    include: ["System.*", "e1.*"]
+  - name: network_connect
+    weight: 3
+    include: ["System.*", "e3.*"]
+    set: {System.EventID: 3, System.Version: 5, System.Task: 3}
+  - name: file_create
+    weight: 2
+    include: ["System.*", "e11.*"]
+    set: {System.EventID: 11, System.Version: 2, System.Task: 11}
+pools:
+  # Per image of the activity (pipeline/activity.py). Neither image is in a sample: the metadata
+  # is what a Windows PowerShell binary has and what an unsigned tool without version
+  # information gets from Sysmon ('-'). Not verified.
+  process_metadata:
+    - image: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+      file_version: "10.0.17763.1 (WinBuild.160101.0800)"
+      description: Windows PowerShell
+      product: "Microsoft® Windows® Operating System"
+      company: Microsoft Corporation
+      original_file_name: PowerShell.EXE
+      integrity_level: Medium
+      verified: false
+      source: "Windows PowerShell file metadata, not in a sample"
+    - image: 'C:\Windows\Temp\mimikatz.exe'
+      file_version: "-"
+      description: "-"
+      product: "-"
+      company: "-"
+      original_file_name: "-"
+      integrity_level: High
+      verified: false
+      source: "no version resource assumed (Sysmon writes '-'), not in a sample"
+  # The parent of each activity: the Office document host of the encoded PowerShell, and the
+  # command shell of the mimikatz launch (the parent command lines of pipeline/activity.py).
+  parent_images:
+    - detect: "Suspicious Encoded PowerShell Spawned by Office Application"
+      image: 'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE'
+      verified: false
+      source: "the path in the activity's parent command line, not in a sample"
+    - detect: "Credential Dumping via Mimikatz"
+      image: 'C:\Windows\system32\cmd.exe'
+      verified: false
+      source: "the path in the activity's parent command line; a sample has the path as an Image"
+  # Port names by port. 443 is in the Elastic network sample; the others are the IANA names.
+  destination_ports:
+    - {port: "443", name: https, verified: true, source: elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json}
+    - {port: "80", name: http, verified: false, source: "IANA service name, not in a sample"}
+    - {port: "22", name: ssh, verified: false, source: "IANA service name, not in a sample"}
+    - {port: "3389", name: ms-wbt-server, verified: false, source: "IANA service name, not in a sample"}
+observes:
+  - {activity: host.process, event_type: process_create}
+  - {activity: host.network, event_type: network_connect}
+  - {activity: host.file, event_type: file_create}
+validation:
+  wazuh:
+    # Same check as the Windows Security profile: /logtest decodes the wazuh_eventchannel line as
+    # json, and each expected rule is read from GET /rules and its field conditions are tested
+    # against those decoded fields (its if_sid parents are not followed).
+    representation: wazuh_eventchannel
+    decoder: json
+    fields: [win.system.providerName, win.system.channel, win.system.eventID, win.eventdata.image]
+    rules_check: definition
+    # Rule IDs per Sysmon event ID, from memory of the Wazuh 4.x Sysmon rules; NOT verified yet.
+    # The user's `profile validate --wazuh` reads them from GET /rules and confirms or corrects them.
+    rules:
+      "1": "61603"  # Sysmon - Event 1: Process creation (unverified)
+      "3": "61605"  # Sysmon - Event 3: Network connection (unverified)
+      "11": "61613"  # Sysmon - Event 11: File created (unverified)

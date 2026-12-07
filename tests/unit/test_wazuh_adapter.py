@@ -45,6 +45,7 @@ class FakeWazuh:
         self.requests: list[httpx.Request] = []
         self.events: list[str] = []
         self.logtest_tokens: list[str | None] = []
+        self.formats: list[tuple[str, str]] = []
         self.auth_calls = 0
         self.bearers: list[str | None] = []
         self.deleted: list[str] = []
@@ -66,7 +67,7 @@ class FakeWazuh:
             )
         if request.method == "PUT" and path == "/logtest":
             body = json.loads(request.content)
-            assert body["log_format"] == "syslog" and body["location"] == "synthlog"
+            self.formats.append((body["log_format"], body["location"]))
             self.events.append(body["event"])
             self.logtest_tokens.append(body.get("token"))
             output: dict = {}
@@ -147,6 +148,7 @@ def test_decoder_match_passes_and_reuses_token_and_session(lib, fake):
     assert fake.logtest_tokens[0] is None and set(fake.logtest_tokens[1:]) == {SESSION}
     assert fake.deleted == [SESSION]
     assert all(r.url.host == "wazuh.test" for r in fake.requests)
+    assert set(fake.formats) == {("syslog", "synthlog")}  # the defaults
 
 
 def test_pri_is_stripped_from_every_sent_line(lib, fake):

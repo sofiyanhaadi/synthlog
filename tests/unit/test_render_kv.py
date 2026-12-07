@@ -106,6 +106,43 @@ def test_prefix_suffix_assign_and_none_value():
     assert out == '[a:1,b:""]'
 
 
+BRACKET: dict[str, Any] = {
+    "quote_mode": "always",
+    "pair_sep": "; ",
+    "assign": ":",
+    "prefix": "[",
+    "suffix": "]",
+    "escape": {"\\": "\\\\", '"': '\\"', "]": "\\]"},
+}
+
+
+def test_bracket_style_quotes_everything_and_escapes_quote_backslash_bracket():
+    row = items(
+        ("a", "int", "auto", 5),
+        ("b", "str", "auto", 'say "hi"; ok'),
+        ("c", "str", "auto", "x]"),
+        ("d", "str", "auto", "C:\\tmp\\"),
+        ("e", "str", "auto", ""),
+    )
+    out = kv(row, **BRACKET)
+    assert out == r'[a:"5"; b:"say \"hi\"; ok"; c:"x\]"; d:"C:\\tmp\\"; e:""]'
+
+
+def test_bracket_style_semicolon_is_not_escaped():
+    assert kv(items(("a", "str", "auto", "p;q; r")), **BRACKET) == '[a:"p;q; r"]'
+
+
+def test_bracket_style_through_the_engine_with_an_rfc5424_header():
+    p = make_profile(
+        format={
+            "envelope": {"type": "rfc5424", "facility": 16, "app_name": {"const": "CheckPoint"}},
+            "body": {"type": "kv", **BRACKET},
+        },
+        fields=[{"name": "a", "const": "x]"}, {"name": "b", "from": "activity.cve"}],
+    )
+    assert render(p) == ('<134>1 2026-11-30T07:00:00Z FGT-LAB-01 CheckPoint - - [a:"x\\]"; b:""]')
+
+
 # --- envelope ---------------------------------------------------------------------------------
 
 
@@ -143,12 +180,8 @@ def test_bad_severity_value_is_input_error():
         render(p)
 
 
-@pytest.mark.parametrize("kind", ["rfc3164", "rfc5424"])
-def test_unsupported_envelopes_and_bodies(kind):
-    p = make_profile(format={"envelope": {"type": kind}, "body": {"type": "kv"}})
-    with pytest.raises(InputError, match="not supported yet"):
-        Engine(p, random.Random(1))
-    p = make_profile(format={"body": {"type": "json"}})
+def test_unsupported_bodies():
+    p = make_profile(format={"body": {"type": "cef"}})
     with pytest.raises(InputError, match="not supported yet"):
         Engine(p, random.Random(1))
 

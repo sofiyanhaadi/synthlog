@@ -108,11 +108,26 @@ def _wazuh_lines(data: dict) -> list[str]:
         lines.append(
             "  by decoder: " + ", ".join(f"{k} {v}" for k, v in sorted(wz["decoded_by"].items()))
         )
+    if wz.get("fields"):
+        lines.append("  decoded fields required: " + ", ".join(wz["fields"]))
     for item in wz["lines"]:
         if not item["ok"]:
             kind = item["source"] + (f" ({item['event_type']})" if item.get("event_type") else "")
             lines.append(f"  {kind} #{item['index']}: {item['problem']}")
             lines.append(f"    line: {item['line']}")
+    if wz.get("rules_check") == "definition":
+        lines.append(
+            "  rules checked against their definitions (GET /rules), not fired by /logtest:"
+        )
+        for c in wz.get("rule_checks") or []:
+            mark = "ok" if c["ok"] else "FAIL"
+            level = f" level {c['level']}" if c.get("level") is not None else ""
+            text = f"    {c['key']} -> {c['rule_id']}{level}: {mark}"
+            if c.get("description"):
+                text += f" ({c['description']})"
+            if c.get("problem"):
+                text += f"; {c['problem']}"
+            lines.append(text)
     return lines
 
 
@@ -224,13 +239,16 @@ def scaffold(
     vendor: str | None = typer.Option(None, "--vendor", help="Vendor name (default: from id)."),
     product: str | None = typer.Option(None, "--product", help="Product name (default: from id)."),
     log_type: str | None = typer.Option(None, "--log-type", help="Log type (default: from id)."),
+    version_ref: str | None = typer.Option(
+        None, "--version-ref", help="Product version the samples come from (noted in the draft)."
+    ),
     override: bool = typer.Option(
         False, "--override", help="Write to the active workspace's profiles/ instead of _drafts/."
     ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing draft."),
     as_json: bool = _JSON,
 ) -> None:
-    """Write a draft profile from KV sample lines (envelope, field order, types, placeholders)."""
+    """Write a draft profile from samples: KV, CSV, JSON or Winlogbeat (envelope, fields, types)."""
     ws = (ctx.obj or {}).get("workspace")
     run_service(
         lambda: service.scaffold(
@@ -240,6 +258,7 @@ def scaffold(
             vendor=vendor,
             product=product,
             log_type=log_type,
+            version_ref=version_ref,
             override=override,
             force=force,
             workspace=ws,

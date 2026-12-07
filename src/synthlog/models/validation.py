@@ -13,7 +13,8 @@ class SampleUse(BaseModel):
 
 
 class ShapeIssue(BaseModel):
-    kind: str  # envelope, unknown_key, missing_key, order, value_shape, parse
+    # envelope, unknown_key, missing_key, order, value_shape, column_count, timestamp, parse
+    kind: str
     key: str
     message: str
     count: int  # rendered lines affected
@@ -38,8 +39,22 @@ class WazuhLine(BaseModel):
     problem: str | None = None
 
 
+class RuleCheck(BaseModel):
+    """An expected rule checked against its definition from the Wazuh API."""
+
+    key: str  # event type or event ID the rule is expected for
+    rule_id: str
+    ok: bool
+    level: int | None = None
+    description: str | None = None
+    problem: str | None = None
+
+
 class WazuhResult(BaseModel):
     url: str
+    rules_check: str = "logtest"  # or "definition": rules read from GET /rules, not fired
+    fields: list[str] = Field(default_factory=list)  # decoded fields required on every line
+    rule_checks: list[RuleCheck] = Field(default_factory=list)  # rules_check == "definition"
     api_version: str | None = None
     decoders: list[str] = Field(default_factory=list)  # accepted decoders (any of)
     decoded_by: dict[str, int] = Field(default_factory=dict)  # accepted decoder -> line count

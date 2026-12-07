@@ -1,0 +1,252 @@
+# Golden-test fixture: microsoft.windows.security with made-up 4720 account names and 4648
+# process paths that need XML escaping (`&`, `<`, `'`, `"`), picked at random next to the real
+# values. They never appear in the library profile; weights of 4648 and 4720 are raised so that
+# fifty events show them.
+# Windows Security log (provider Microsoft-Windows-Security-Auditing) as one XML event per line,
+# the way EvtRender and Winlogbeat's `event.original` write it: single-quoted attributes, the
+# fixed System element order, `<Correlation/>` and `<Security/>` always present.
+# Events: 4624 (logon; interactive, network and remote interactive), 4625 (failed logon),
+# 4648 (logon with explicit credentials), 4672 (special privileges), 4720 (user created).
+#
+# Field names: `System.<Element>[.<Attribute>]` fill the System section; `e<ID>.<Name>` is the
+# EventData item `<Data Name='Name'>` of event <ID> (the prefix only keeps the field lists of
+# the event IDs apart: the order of the items differs between them, e.g. 4720 lists the Target
+# before the Subject). An event type takes `System.*` and its own `e<ID>.*` group.
+#
+# version_ref: Winlogbeat records `winlog.version`. The Elastic 4624 events (Windows Server 2012
+# R2, `test-security-windows2012r2-logon`) have version 1 and the 4625 event has none (0);
+# the bundled 4648, 4672 and 4720 events are version 0. The EventData names of each ID follow
+# those samples, so the schema is the Windows Server 2012 R2 / Windows 8.1 one: 4624 version 1
+# has no RestrictedAdminMode, TargetOutboundUserName, VirtualAccount or ElevatedToken (those
+# come with version 2, Windows 10 and Server 2016).
+#
+# Not from a sample (documented Windows values): Task 12546 and Keywords 0x8010000000000000
+# (audit failure) of 4625; Level 4 follows the bundled events. The order of the EventData items
+# of 4624 and 4625 is the documented one: the Elastic files list `winlog.event_data` in no
+# fixed order, so the shape check compares only the names for those two.
+# Newlines inside values (the 4672 privilege list) are written as `&#xA;`, so an event stays on
+# one line; an XML parser reads back the same text.
+id: microsoft.windows.security
+vendor: Microsoft
+product: Microsoft Windows
+log_type: security
+version_ref: Windows Server 2012 R2 Security audit schema (4624 v1; 4625, 4648, 4672, 4720 v0)
+revision: 1
+status: validated
+description: Windows Security audit events as XML, one per line, from an EXAMPLECORP endpoint (logon, failed logon, explicit credentials, special privileges, user created).
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/windows/data_stream/forwarded/_dev/test/pipeline/test-security-windows2012r2-logon.json
+    - synthlog:samples/windows/security/4648-explicit-credentials.json
+    - synthlog:samples/windows/security/4672-special-privileges.json
+    - synthlog:samples/windows/security/4720-user-created.json
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
+format:
+  envelope: {type: none}
+  body: {type: xml}
+fields:
+  - {name: System.Provider.Name, const: Microsoft-Windows-Security-Auditing}
+  - {name: System.Provider.Guid, const: "{54849625-5478-4994-A5BA-3E3B0328C30D}"}
+  - {name: System.EventID, type: int, const: 4624}
+  - {name: System.Version, type: int, const: 1}
+  - {name: System.Level, type: int, const: 4}
+  - {name: System.Task, type: int, const: 12544}
+  - {name: System.Opcode, type: int, const: 0}
+  - {name: System.Keywords, const: "0x8020000000000000"}
+  # Seven fractional digits, as Windows writes the time.
+  - {name: System.TimeCreated.SystemTime, gen: time.utc, fmt: "%Y-%m-%dT%H:%M:%S.%f0Z"}
+  - {name: System.EventRecordID, type: int, gen: counter, args: {start: 48211}}
+  - {name: System.Execution.ProcessID, type: int, from: host.lsass_pid}
+  - {name: System.Execution.ThreadID, type: int, gen: int, args: {min: 100, max: 9999}}
+  - {name: System.Channel, const: Security}
+  - {name: System.Computer, from: host.fqdn}
+  # 4624: the defaults are an interactive logon (type 2) at the console.
+  - {name: e4624.SubjectUserSid, const: S-1-5-18}
+  - {name: e4624.SubjectUserName, from: host.machine_account}
+  - {name: e4624.SubjectDomainName, from: user.domain}
+  - {name: e4624.SubjectLogonId, const: "0x3e7"}
+  - {name: e4624.TargetUserSid, from: user.sid}
+  - {name: e4624.TargetUserName, from: user.account}
+  - {name: e4624.TargetDomainName, from: user.domain}
+  - {name: e4624.TargetLogonId, gen: hex, args: {length: 5, prefix: "0x", pad: false}}
+  - {name: e4624.LogonType, type: int, const: 2}
+  - {name: e4624.LogonProcessName, const: "User32 "}
+  - {name: e4624.AuthenticationPackageName, const: Negotiate}
+  - {name: e4624.WorkstationName, from: host.name, optional: true}
+  - {name: e4624.LogonGuid, const: "{00000000-0000-0000-0000-000000000000}"}
+  - {name: e4624.TransmittedServices, const: "-"}
+  - {name: e4624.LmPackageName, const: "-"}
+  - {name: e4624.KeyLength, type: int, const: 0}
+  - {name: e4624.ProcessId, gen: hex, args: {length: 4, prefix: "0x", pad: false}}
+  - {name: e4624.ProcessName, const: 'C:\Windows\System32\winlogon.exe'}
+  - {name: e4624.IpAddress, const: "-"}
+  - {name: e4624.IpPort, const: "-"}
+  - {name: e4624.ImpersonationLevel, const: "%%1833"}
+  # 4625: the defaults are a network logon (type 3) against an account that does not exist.
+  - {name: e4625._kind, internal: true, const: unknown_user}
+  - {name: e4625.SubjectUserSid, const: S-1-0-0}
+  - {name: e4625.SubjectUserName, const: "-"}
+  - {name: e4625.SubjectDomainName, const: "-"}
+  - {name: e4625.SubjectLogonId, const: "0x0"}
+  - {name: e4625.TargetUserSid, const: S-1-0-0}
+  - {name: e4625.TargetUserName, const: administrator}
+  - {name: e4625.TargetDomainName, from: user.domain}
+  - {name: e4625.Status, pool: logon_failures, attr: status, match: {kind: event.e4625._kind}}
+  - {name: e4625.FailureReason, pool: logon_failures, attr: reason, match: {kind: event.e4625._kind}}
+  - {name: e4625.SubStatus, pool: logon_failures, attr: sub_status, match: {kind: event.e4625._kind}}
+  - {name: e4625.LogonType, type: int, const: 3}
+  - {name: e4625.LogonProcessName, const: "NtLmSsp "}
+  - {name: e4625.AuthenticationPackageName, const: NTLM}
+  - {name: e4625.WorkstationName, const: "-"}
+  - {name: e4625.TransmittedServices, const: "-"}
+  - {name: e4625.LmPackageName, const: "-"}
+  - {name: e4625.KeyLength, type: int, const: 0}
+  - {name: e4625.ProcessId, const: "0x0"}
+  - {name: e4625.ProcessName, const: "-"}
+  - {name: e4625.IpAddress, type: ip, from: activity.src.ip}
+  - {name: e4625.IpPort, type: int, from: activity.src.port}
+  # 4648: the logged-on user runs a process with the domain administrator's credentials.
+  - {name: e4648.SubjectUserSid, from: user.sid}
+  - {name: e4648.SubjectUserName, from: user.account}
+  - {name: e4648.SubjectDomainName, from: user.domain}
+  - {name: e4648.SubjectLogonId, gen: hex, args: {length: 6, prefix: "0x", pad: false}}
+  - {name: e4648.LogonGuid, const: "{00000000-0000-0000-0000-000000000000}"}
+  - {name: e4648.TargetUserName, from: user.admin_account}
+  - {name: e4648.TargetDomainName, from: user.domain}
+  - {name: e4648.TargetLogonGuid, const: "{00000000-0000-0000-0000-000000000000}"}
+  - {name: e4648.TargetServerName, const: localhost}
+  - {name: e4648.TargetInfo, const: localhost}
+  - {name: e4648.ProcessId, gen: hex, args: {length: 4, prefix: "0x", pad: false}}
+  - {name: e4648.ProcessName, pool: processes, attr: path}
+  - {name: e4648.IpAddress, const: "::1"}
+  - {name: e4648.IpPort, const: "0"}
+  # 4672: the domain administrator logs on with the sensitive privileges.
+  - {name: e4672.SubjectUserSid, from: user.admin_sid}
+  - {name: e4672.SubjectUserName, from: user.admin_account}
+  - {name: e4672.SubjectDomainName, from: user.domain}
+  - {name: e4672.SubjectLogonId, gen: hex, args: {length: 6, prefix: "0x", pad: false}}
+  - {name: e4672.PrivilegeList, pool: privilege_sets, attr: privileges}
+  # 4720: the domain administrator creates a local account on the endpoint.
+  - {name: e4720._machine_sid, internal: true, from: host.machine_sid}
+  - {name: e4720._rid, internal: true, type: int, gen: int, args: {min: 1001, max: 1999}}
+  - {name: e4720._suffix, internal: true, type: int, gen: int, args: {min: 2, max: 9}}
+  - {name: e4720.TargetUserName, pool: new_accounts, attr: account}
+  - {name: e4720.TargetDomainName, from: host.name}
+  - {name: e4720.TargetSid, template: "{e4720._machine_sid}-{e4720._rid}"}
+  - {name: e4720.SubjectUserSid, from: user.admin_sid}
+  - {name: e4720.SubjectUserName, from: user.admin_account}
+  - {name: e4720.SubjectDomainName, from: user.domain}
+  - {name: e4720.SubjectLogonId, gen: hex, args: {length: 6, prefix: "0x", pad: false}}
+  - {name: e4720.PrivilegeList, const: "-"}
+  - {name: e4720.SamAccountName, template: "{e4720.TargetUserName}"}
+  - {name: e4720.DisplayName, const: "%%1793"}
+  - {name: e4720.UserPrincipalName, const: "-"}
+  - {name: e4720.HomeDirectory, const: "%%1793"}
+  - {name: e4720.HomePath, const: "%%1793"}
+  - {name: e4720.ScriptPath, const: "%%1793"}
+  - {name: e4720.ProfilePath, const: "%%1793"}
+  - {name: e4720.UserWorkstations, const: "%%1793"}
+  - {name: e4720.PasswordLastSet, const: "%%1794"}
+  - {name: e4720.AccountExpires, const: "%%1794"}
+  - {name: e4720.PrimaryGroupId, type: int, const: 513}
+  - {name: e4720.AllowedToDelegateTo, const: "-"}
+  - {name: e4720.OldUacValue, const: "0x0"}
+  - {name: e4720.NewUacValue, const: "0x15"}
+  - {name: e4720.UserAccountControl, const: "\n\t\t%%2080\n\t\t%%2082\n\t\t%%2084"}
+  - {name: e4720.UserParameters, const: "%%1793"}
+  - {name: e4720.SidHistory, const: "-"}
+  - {name: e4720.LogonHours, const: "%%1797"}
+event_types:
+  # Logon types 2, 3 and 10 are the ones in the 4624 samples.
+  - name: logon_interactive
+    weight: 3
+    include: ["System.*", "e4624.*"]
+  - name: logon_network
+    weight: 4
+    include: ["System.*", "e4624.*"]
+    set:
+      e4624.SubjectUserSid: S-1-0-0
+      e4624.SubjectUserName: "-"
+      e4624.SubjectDomainName: "-"
+      e4624.SubjectLogonId: "0x0"
+      e4624.LogonType: 3
+      e4624.LogonProcessName: "NtLmSsp "
+      e4624.AuthenticationPackageName: NTLM
+      e4624.WorkstationName: {const: "", omit_empty: true}
+      e4624.LmPackageName: NTLM V2
+      e4624.KeyLength: 128
+      e4624.ProcessId: "0x0"
+      e4624.ProcessName: "-"
+      e4624.IpAddress: {from: activity.src.ip}
+      e4624.IpPort: {from: activity.src.port}
+  - name: logon_remote_interactive
+    weight: 1
+    include: ["System.*", "e4624.*"]
+    set:
+      e4624.LogonType: 10
+      e4624.IpAddress: {from: activity.src.ip}
+      e4624.IpPort: "0"
+  - name: logon_failed_unknown_user
+    weight: 2
+    include: ["System.*", "e4625.*"]
+    set:
+      System.EventID: 4625
+      System.Version: 0
+      System.Task: 12546
+      System.Keywords: "0x8010000000000000"
+  - name: logon_failed_bad_password
+    weight: 2
+    include: ["System.*", "e4625.*"]
+    set:
+      System.EventID: 4625
+      System.Version: 0
+      System.Task: 12546
+      System.Keywords: "0x8010000000000000"
+      e4625._kind: bad_password
+      e4625.TargetUserName: {from: user.account}
+  - name: explicit_credentials
+    weight: 4
+    include: ["System.*", "e4648.*"]
+    set: {System.EventID: 4648, System.Version: 0}
+  - name: special_privileges
+    weight: 2
+    include: ["System.*", "e4672.*"]
+    set: {System.EventID: 4672, System.Version: 0, System.Task: 12548}
+  - name: user_created
+    weight: 4
+    include: ["System.*", "e4720.*"]
+    set: {System.EventID: 4720, System.Version: 0, System.Task: 13824}
+pools:
+  new_accounts:
+    - {account: svc_backup2, verified: true, source: "synthlog:samples/windows/security/4720-user-created.json"}
+    - {account: "R&D <svc> 'test'", weight: 3}
+    - {account: 'ACME "quoted" & co', weight: 3}
+  processes:
+    - {path: 'C:\Windows\System32\svchost.exe', verified: true, source: "synthlog:samples/windows/security/4648-explicit-credentials.json"}
+    - {path: 'C:\Program Files\R&D <tools>\run''s "x".exe', weight: 3}
+  # Status and SubStatus of 4625. 0xc000006d (logon failure) with 0xc0000064 (no such user) is
+  # in the Elastic sample. 0xc000006a (wrong password) is the documented Windows value; no
+  # sample has it.
+  logon_failures:
+    - kind: unknown_user
+      status: "0xc000006d"
+      sub_status: "0xc0000064"
+      reason: "%%2313"
+      verified: true
+      source: elastic-integrations@7500e656:packages/windows/data_stream/forwarded/_dev/test/pipeline/test-security-windows2012r2-logon.json
+    - kind: bad_password
+      status: "0xc000006d"
+      sub_status: "0xc000006a"
+      reason: "%%2313"
+      verified: false
+      source: "Microsoft Learn, event 4625 (An account failed to log on), Status and Sub Status codes"
+  privilege_sets:
+    - privileges: "SeSecurityPrivilege\n\t\t\tSeBackupPrivilege\n\t\t\tSeRestorePrivilege\n\t\t\tSeTakeOwnershipPrivilege\n\t\t\tSeDebugPrivilege\n\t\t\tSeSystemEnvironmentPrivilege\n\t\t\tSeLoadDriverPrivilege\n\t\t\tSeImpersonatePrivilege\n\t\t\tSeDelegateSessionUserImpersonatePrivilege"
+      verified: true
+      source: synthlog:samples/windows/security/4672-special-privileges.json
+observes:
+  - {activity: auth.logon, when: {outcome: success}, event_type: logon_network}
+  - {activity: auth.logon, when: {outcome: failure}, event_type: logon_failed_unknown_user}
+  - {activity: account.change, event_type: user_created}
+# validation.wazuh is added with the wazuh_eventchannel representation (Task 14): Wazuh ingests
+# Windows events as eventchannel JSON, not as this XML.

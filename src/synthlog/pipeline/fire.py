@@ -7,10 +7,10 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from synthlog.env.lab_default import Device, lab_device
+from synthlog.env.lab_default import Device, LabEntities, lab_device
 from synthlog.errors import SendError
 from synthlog.output.sinks import Sink
-from synthlog.pipeline.activity import synthetic_activity
+from synthlog.pipeline.activity import process_activity, synthetic_activity
 from synthlog.profiles.schema import Profile
 from synthlog.render.engine import Engine, RenderedEvent
 
@@ -35,17 +35,23 @@ def render_events(
     """The lab device and a lazy stream of `count` rendered events.
 
     Event i happens at start + i*interval + jitter, jitter drawn within one interval.
+    The activity also describes a suspicious process on lab host `i`, for profiles that use it.
     """
     rng = random.Random(seed)
     device = lab_device(profile, rng)
     engine = Engine(profile, rng, representation, run={"seed": seed})
+    entities = LabEntities(seed)
     step_us = round(interval * 1_000_000)
 
     def events() -> Iterator[RenderedEvent]:
         for i in range(count):
             jitter = rng.randrange(step_us) if step_us > 0 else 0
             when = start + timedelta(microseconds=i * step_us + jitter)
-            yield engine.render(device, synthetic_activity(rng), when)
+            host, user = entities.pick(i)
+            activity = synthetic_activity(rng)
+            # host and process values come from their own generators: the main stream is unchanged
+            activity.update(process_activity(random.Random(f"{seed}/process/{i}"), user))
+            yield engine.render(device, activity, when, host=host, user=user)
 
     return device, events()
 

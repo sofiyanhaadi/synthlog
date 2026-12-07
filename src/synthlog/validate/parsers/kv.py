@@ -49,6 +49,8 @@ def _quoted_value(
 
 def parse_kv(text: str, body: KvBody) -> list[KvPair]:
     """Split `text` (envelope already removed) into pairs, honouring quotes and escapes."""
+    if body.suffix:  # real devices leave trailing blanks after a closing bracket
+        text = text.rstrip()
     if body.prefix and text.startswith(body.prefix):
         text = text[len(body.prefix) :]
     if body.suffix and text.endswith(body.suffix):
@@ -74,6 +76,9 @@ def parse_kv(text: str, body: KvBody) -> list[KvPair]:
         i = key_end + len(assign)
         if quote and text.startswith(quote, i):
             value, i = _quoted_value(text, i, body, table)
+            # a separator with nothing after it (`"a";]`) also ends the list
+            if body.suffix and sep.rstrip() and text[i:] == sep.rstrip():
+                i = len(text)
             if i < len(text) and not text.startswith(sep, i):
                 raise KvParseError("expected separator after closing quote", i)
             pairs.append(KvPair(key, value, True))

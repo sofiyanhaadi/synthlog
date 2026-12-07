@@ -42,16 +42,19 @@ ACTIVITY_TYPES: tuple[str, ...] = get_args(ActivityType)
 CONTEXT_ROOTS = frozenset({"device", "host", "user", "activity", "event", "env", "run"})
 GENERATORS = frozenset(
     {
+        # time.local/utc/iso/iso_local take args offset_s and jitter_s (shift the event time)
         "time.local",  # event time in the device timezone, formatted with `fmt`
         "time.utc",  # event time in UTC, formatted with `fmt`
         "time.iso",  # ISO 8601 UTC with milliseconds and `Z`
+        "time.iso_local",  # ISO 8601 in the device zone, milliseconds and `+HH:MM`
         "time.epoch_s",
         "time.epoch_ms",
         "time.epoch_ns",
         "uuid",
-        "counter",  # per device, args: start (default 1)
+        "counter",  # per device, args: start (default 1), width (zero-pad to text)
         "int",  # args: min, max
-        "hex",  # args: length
+        "hex",  # args: length, prefix (`0x`), pad (false: no leading zeros)
+        "hex_list",  # `{0x5e819dc3,0x0,0x353707c7,0xee78a1dc}`; args: count, bits, first_epoch, ...
         "ip",  # args: cidr (default: a documentation range)
     }
 )
@@ -87,6 +90,20 @@ class ValueSpec(_Strict):
         "e.g. {cve: activity.cve}.",
     )
     template: str | None = Field(None, description="String with {field} placeholders.")
+    list_: list[ValueSpec] | None = Field(
+        None, alias="list", description="A JSON array; every item is a value spec."
+    )
+    object_: dict[str, ValueSpec] | None = Field(
+        None, alias="object", description="A JSON object; every member is a value spec."
+    )
+    split: str | None = Field(
+        None, description="Split a string value on this separator into a list (JSON arrays)."
+    )
+    omit_empty: bool = Field(
+        False,
+        description="Inside `list` or `object`: leave this item out when it resolves to nothing "
+        "(None or an empty string).",
+    )
     enum: list[Scalar] | None = Field(
         None, description="Allowed values; random choice if no source."
     )
@@ -108,6 +125,18 @@ class ValueSpec(_Strict):
             raise ValueError(f"unknown generator '{value}'; known: {', '.join(sorted(GENERATORS))}")
         return value
 
+    @field_validator("list_", mode="before")
+    @classmethod
+    def _list_shorthand(cls, value: Any) -> Any:
+        return [_as_value_spec(v) for v in value] if isinstance(value, list) else value
+
+    @field_validator("object_", mode="before")
+    @classmethod
+    def _object_shorthand(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: _as_value_spec(v) for k, v in value.items()}
+        return value
+
     @field_validator("match")
     @classmethod
     def _match_refs(cls, value: dict[str, str]) -> dict[str, str]:
@@ -123,12 +152,16 @@ class ValueSpec(_Strict):
             "gen": "gen",
             "pool": "pool",
             "template": "template",
+            "list_": "list",
+            "object_": "object",
         }
         given = [names[k] for k in names if k in self.model_fields_set]
         if len(given) > 1:
             raise ValueError(f"use only one value source, got: {', '.join(given)}")
         if not given and not self.enum:
-            raise ValueError("needs a value source: const, from, gen, pool, template, or enum")
+            raise ValueError(
+                "needs a value source: const, from, gen, pool, template, list, object, or enum"
+            )
         if self.pool is not None and not self.attr:
             raise ValueError("'pool' needs 'attr'")
         if self.pool is None and (self.attr or self.match):
@@ -137,8 +170,28 @@ class ValueSpec(_Strict):
 
 
 def _as_value_spec(value: Any) -> Any:
-    """Allow a bare scalar where a ValueSpec is expected (shorthand for `const`)."""
-    return {"const": value} if isinstance(value, str | int | float | bool) else value
+    """Allow a bare scalar (shorthand for `const`) or a bare list (shorthand for `list`) where
+    a ValueSpec is expected."""
+    if isinstance(value, str | int | float | bool):
+        return {"const": value}
+    if isinstance(value, list):
+        return {"list": value}
+    return value
+
+
+def field_matches(pattern: str, name: str) -> bool:
+    """A field name, or a `prefix.*` pattern that stands for every field under that prefix."""
+    if pattern.endswith(".*"):
+        return name.startswith(pattern[:-1])
+    return pattern == name
+
+
+def nested_specs(spec: ValueSpec) -> list[ValueSpec]:
+    """`spec` and every spec inside its `list` and `object` sources."""
+    found = [spec]
+    for child in [*(spec.list_ or []), *(spec.object_ or {}).values()]:
+        found += nested_specs(child)
+    return found
 
 
 class FieldSpec(ValueSpec):
@@ -147,6 +200,9 @@ class FieldSpec(ValueSpec):
     name: str = Field(description="Output key; dotted names nest in JSON/XML bodies.")
     type: Literal["str", "int", "float", "bool", "ip", "time"] = "str"
     optional: bool = Field(False, description="May be left out when it has no value.")
+    internal: bool = Field(
+        False, description="Computed for other fields to use, but not written to the output."
+    )
     omit_prob: float = Field(
         0.0, ge=0.0, le=1.0, description="Chance to leave out an optional field."
     )
@@ -221,12 +277,29 @@ class CsvBody(_Strict):
 class JsonBody(_Strict):
     type: Literal["json"]
     style: Literal["generic", "wazuh_eventchannel"] = "generic"
-    compact: bool = True
+    compact: bool = Field(True, description="No space after `,` and `:`.")
+    ensure_ascii: bool = Field(False, description="Escape non-ASCII characters as \\uXXXX.")
 
 
 class XmlBody(_Strict):
+    """A Windows event as one line of XML (`System` and `EventData`).
+
+    Field names say where a value goes: `System.<Element>` or `System.<Element>.<Attribute>`
+    (`System.EventID`, `System.Provider.Name`, `System.TimeCreated.SystemTime`) fill the fixed
+    `System` section; any other `<group>.<Name>` is an EventData item `<Data Name='Name'>`,
+    where `<group>` (e.g. `EventData` or the event ID) only keeps the names of different event
+    types apart.
+    """
+
     type: Literal["xml"]
     style: Literal["windows_event"] = "windows_event"
+    empty: Literal["self_closing", "pair"] = Field(
+        "self_closing",
+        description="An empty Data value: `<Data Name='X'/>` or `<Data Name='X'></Data>`.",
+    )
+    attr_quote: Literal["'", '"'] = Field(
+        "'", description="Quote character of attribute values (Windows writes `'`)."
+    )
 
 
 class CefBody(_Strict):
@@ -251,6 +324,22 @@ class Format(_Strict):
     name: str = Field("default", description="Representation name, e.g. xml.")
     envelope: Envelope = Field(default_factory=Envelope)
     body: Body
+    samples: list[str] = Field(
+        default_factory=list,
+        description="Sample references that show this representation; when empty, "
+        "`provenance.samples` are used.",
+    )
+
+    @field_validator("samples")
+    @classmethod
+    def _sample_refs(cls, value: list[str]) -> list[str]:
+        for ref in value:
+            if not SAMPLE_REF_RE.match(ref):
+                raise ValueError(
+                    f"'{ref}' is not 'elastic-integrations@<commit>:<path>' "
+                    "or 'synthlog:samples/<path>'"
+                )
+        return value
 
 
 class EventType(_Strict):
@@ -259,8 +348,12 @@ class EventType(_Strict):
     name: str
     weight: float = Field(1.0, gt=0, description="Relative frequency in random selection.")
     set: dict[str, ValueSpec] = Field(default_factory=dict, description="Field value overrides.")
-    include: list[str] | None = Field(None, description="Only these fields (default: all).")
-    exclude: list[str] = Field(default_factory=list, description="Leave these fields out.")
+    include: list[str] | None = Field(
+        None, description="Only these fields (default: all); `prefix.*` takes a whole group."
+    )
+    exclude: list[str] = Field(
+        default_factory=list, description="Leave these fields out; `prefix.*` takes a group."
+    )
 
     @field_validator("set", mode="before")
     @classmethod
@@ -328,6 +421,29 @@ class SiemExpectation(_Strict):
     )
     rules: dict[str, str | int] = Field(
         default_factory=dict, description="Event type or event ID to expected rule ID."
+    )
+    representation: str | None = Field(
+        None,
+        description="Representation sent to the SIEM (default: the one given on the command "
+        "line, else the profile's main format), e.g. wazuh_eventchannel for Windows.",
+    )
+    log_format: str | None = Field(
+        None, description="Log format named in the SIEM request (Wazuh logtest `log_format`)."
+    )
+    location: str | None = Field(
+        None, description="Log location named in the SIEM request (Wazuh logtest `location`)."
+    )
+    fields: list[str] = Field(
+        default_factory=list,
+        description="Dotted field paths the SIEM must decode from every line (e.g. "
+        "win.system.eventID).",
+    )
+    rules_check: Literal["logtest", "definition"] = Field(
+        "logtest",
+        description="How `rules` are checked: `logtest` compares the rule each line fires; "
+        "`definition` reads the rule definitions from the SIEM API and checks that each rule "
+        "exists and names the event ID, for events the SIEM's test endpoint cannot run through "
+        "its rules (Wazuh Windows rules need the agent-only windows_eventchannel decoder).",
     )
     note: str | None = None
 
@@ -443,27 +559,32 @@ def _spec_refs(
     spec: ValueSpec, path: str, fields: set[str], pools: set[str]
 ) -> list[ReferenceIssue]:
     issues = []
-    if spec.pool is not None and spec.pool not in pools:
-        issues.append(ReferenceIssue(path=f"{path}.pool", message=f"unknown pool '{spec.pool}'"))
-    refs = [spec.from_] if spec.from_ else []
-    refs += list(spec.match.values())
-    for ref in refs:
-        root, _, name = ref.partition(".")
-        if root == "event" and name not in fields:
-            issues.append(ReferenceIssue(path=path, message=f"'{ref}' refers to unknown field"))
-    for name in TEMPLATE_REF_RE.findall(spec.template or ""):
-        if name not in fields:
+    for part in nested_specs(spec):
+        if part.pool is not None and part.pool not in pools:
             issues.append(
-                ReferenceIssue(path=f"{path}.template", message=f"unknown field '{{{name}}}'")
+                ReferenceIssue(path=f"{path}.pool", message=f"unknown pool '{part.pool}'")
             )
+        refs = [part.from_] if part.from_ else []
+        refs += list(part.match.values())
+        for ref in refs:
+            root, _, name = ref.partition(".")
+            if root == "event" and name not in fields:
+                issues.append(ReferenceIssue(path=path, message=f"'{ref}' refers to unknown field"))
+        for name in TEMPLATE_REF_RE.findall(part.template or ""):
+            if name not in fields:
+                issues.append(
+                    ReferenceIssue(path=f"{path}.template", message=f"unknown field '{{{name}}}'")
+                )
     return issues
 
 
 def _field_deps(spec: ValueSpec) -> set[str]:
-    deps = set(TEMPLATE_REF_RE.findall(spec.template or ""))
-    for ref in [spec.from_, *spec.match.values()]:
-        if ref and ref.startswith("event."):
-            deps.add(ref.split(".", 1)[1])
+    deps: set[str] = set()
+    for part in nested_specs(spec):
+        deps |= set(TEMPLATE_REF_RE.findall(part.template or ""))
+        for ref in [part.from_, *part.match.values()]:
+            if ref and ref.startswith("event."):
+                deps.add(ref.split(".", 1)[1])
     return deps
 
 
@@ -530,7 +651,7 @@ def check_references(profile: Profile) -> list[ReferenceIssue]:
                 issues.append(ReferenceIssue(path=f"{path}.set.{key}", message="unknown field"))
             issues += _spec_refs(spec, f"{path}.set.{key}", field_set, pools)
         for key in [*(event.include or []), *event.exclude]:
-            if key not in field_set:
+            if not any(field_matches(key, name) for name in fields):
                 issues.append(ReferenceIssue(path=path, message=f"unknown field '{key}'"))
 
     for i, case in enumerate(profile.edge_cases):

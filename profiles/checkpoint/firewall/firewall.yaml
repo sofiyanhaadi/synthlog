@@ -1,0 +1,99 @@
+# Check Point connection log (Accept, Drop, Reject) as sent by Log Exporter in the default
+# Syslog format: RFC 5424 header, then `[key:"value"; ...]` in the structured-data position.
+# Every value is double-quoted; `"`, `\` and `]` inside a value are escaped with a backslash
+# (the samples show `\]` in `__policy_id_tag`; `;` is not escaped, it sits inside the quotes).
+# Field order follows the samples: header keys, `__policy_id_tag`, then the rest alphabetically.
+id: checkpoint.firewall.firewall
+vendor: Check Point
+product: Check Point Firewall
+log_type: firewall
+version_ref: R81
+revision: 1
+status: approved
+description: Check Point firewall connection log. One line per connection accepted, dropped or rejected by the access policy.
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-checkpoint.log
+    - elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-checkpoint-with-time.log
+    - elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-packet-drop.log
+    - elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-r81x.log
+    - elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-trailing-space.log
+  select: {product: "VPN-1 & FireWall-1"}
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: b2b967255a66145d2a31eae2dc90a0114f0fd27589ace025da076ee76d09abf3}
+format:
+  envelope:
+    type: rfc5424
+    facility: 16
+    severity: 6
+    timezone: utc
+    app_name: {const: CheckPoint}
+    procid: {from: device.procid}
+  body:
+    type: kv
+    quote_mode: always
+    pair_sep: "; "
+    assign: ":"
+    prefix: "["
+    suffix: "]"
+    escape: {'\': '\\', '"': '\"', ']': '\]'}
+fields:
+  - {name: action, const: Accept}
+  - {name: flags, type: int, const: 444676}
+  - {name: ifdir, const: inbound}
+  - {name: ifname, const: eth0}
+  - {name: logid, type: int, const: 0}
+  - {name: loguid, gen: hex_list, args: {first_epoch: true}}
+  - {name: origin, type: ip, from: device.source_ip}
+  - {name: originsicname, from: device.sicname}
+  - {name: sequencenum, type: int, gen: counter}
+  - {name: time, type: int, gen: time.epoch_s}
+  - {name: version, type: int, const: 5}
+  - {name: __policy_id_tag, const: "product=VPN-1 & FireWall-1[db_tag={3C1B2A90-5E4D-4F3C-8B2A-1D0C9E8F7A6B};mgmt=CP-MGMT-01;date=1764460800;policy_name=DC_Policy]"}
+  - {name: dst, type: ip, from: activity.dst.ip}
+  - {name: inzone, const: External}
+  - {name: layer_name, const: Network}
+  - {name: layer_uuid, const: "63b7fe60-76d2-4287-bca5-21af87337b0a"}
+  - {name: match_id, type: int, const: 1}
+  - {name: parent_rule, type: int, const: 0}
+  - {name: rule_action, const: Accept}
+  - {name: rule_name, const: Allow rule}
+  - {name: rule_uid, const: "5d1e0c7a-93b4-4f6e-a2c8-7b3f9e1d4a60"}
+  - {name: outzone, const: Internal}
+  - {name: product, const: "VPN-1 & FireWall-1"}
+  - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
+  - {name: s_port, type: int, from: activity.src.port}
+  - {name: service, type: int, from: activity.dst.port}
+  - {name: service_id, from: activity.dst.port, map: {"80": http, "443": https, "22": ssh, "3389": Remote_Desktop_Protocol}}
+  - {name: src, type: ip, from: activity.src.ip}
+event_types:
+  - name: connection_accept
+    weight: 8
+  - name: connection_drop
+    weight: 3
+    set:
+      action: Drop
+      flags: 409600
+      rule_action: Drop
+      rule_name: Cleanup rule
+      rule_uid: "9a4c6e2b-18d7-4b3a-8f05-c2e71d6b3a94"
+  - name: connection_reject
+    weight: 1
+    set:
+      action: Reject
+      flags: 44676
+      rule_action: Reject
+      rule_name: Cleanup rule
+      rule_uid: "9a4c6e2b-18d7-4b3a-8f05-c2e71d6b3a94"
+observes:
+  - activity: net.connection
+    when: {outcome: allowed}
+    event_type: connection_accept
+  - activity: net.connection
+    when: {outcome: blocked}
+    event_type: connection_drop
+edge_cases:
+  - {field: __policy_id_tag, value: "product=VPN-1 & FireWall-1[db_tag={3C1B2A90-5E4D-4F3C-8B2A-1D0C9E8F7A6B};mgmt=CP-MGMT-01;date=1764460800;policy_name=DC_Policy]", source: "elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-checkpoint-with-time.log"}
+  - {field: rule_name, value: "Block \"bad\"; test \ rule]", source: generic}
+validation:
+  wazuh: {decoder: checkpoint-smart1}

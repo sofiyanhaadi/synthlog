@@ -1,12 +1,19 @@
-"""Draft profile from KV sample lines: deterministic, no LLM, no network.
+"""Draft profile from KV, CSV or JSON sample lines: deterministic, no LLM, no network.
 
 The draft gets the envelope, the merged field order, types, quoting and a placeholder value
-source per field. A person or agent then replaces the placeholders that need domain
-knowledge (see `profile scaffold` in the SPEC, section 5.3).
+source per field. CSV drafts get one field per column (`colNN`, or the PAN-OS header names for
+the first seven columns). A person or agent then replaces the placeholders that need domain
+knowledge (see `profile scaffold` in the SPEC, section 5.3). JSON drafts get one field per
+leaf path (`impactScope.desktopCount`); an array becomes one field whose `list` holds a single
+element merged from all the elements seen. A Winlogbeat JSON document (`{"events": [...]}`)
+gives an `xml` draft: the System section as `System.*` fields and the EventData of each event
+ID as `e<ID>.<Name>` fields with one event type per ID; the order of the items comes from
+`event.original` when the events have it.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -18,16 +25,47 @@ from pydantic import ValidationError
 
 from synthlog.errors import InputError, ValidationFailed
 from synthlog.models.validation import SampleUse
-from synthlog.profiles.schema import KvBody, Profile, check_references
+from synthlog.profiles.schema import CsvBody, KvBody, Profile, check_references
+from synthlog.render.formats.csv import needs_quotes
 from synthlog.render.formats.kv import to_text
 from synthlog.validate.parsers import envelope
+from synthlog.validate.parsers.csv import CsvParseError, parse_csv
+from synthlog.validate.parsers.json import JsonParseError, parse_json
 from synthlog.validate.parsers.kv import KvPair, KvParseError, parse_kv
+from synthlog.validate.parsers.winlogbeat import (
+    WinEvent,
+    WinlogbeatError,
+    looks_like_document,
+    parse_document,
+)
 from synthlog.validate.shape import classify
 
 MAX_ENUM = 20
 _PRI = re.compile(r"^<(\d{1,3})>")
-_FMT = {"date": "%Y-%m-%d", "time": "%H:%M:%S"}
+_FMT = {"date": "%Y-%m-%d", "time": "%H:%M:%S", "datetime_slash": "%Y/%m/%d %H:%M:%S"}
+MIN_CSV_COMMAS = 5
+# The first seven columns of every PAN-OS log type; lets `--select type=THREAT` work.
+_PANOS_HEADER = (
+    "future_use",
+    "receive_time",
+    "serial",
+    "type",
+    "subtype",
+    "config_version",
+    "generated_time",
+)
 _EPOCH = {19: "time.epoch_ns", 13: "time.epoch_ms", 10: "time.epoch_s"}
+# Check Point Log Exporter: `[key:"value"; key2:"value2"]`, every value quoted, `"`, `\` and `]`
+# escaped with a backslash (the KV body options that describe it).
+BRACKET_BODY: dict[str, Any] = {
+    "type": "kv",
+    "quote_mode": "always",
+    "pair_sep": "; ",
+    "assign": ":",
+    "prefix": "[",
+    "suffix": "]",
+    "escape": {"\\": "\\\\", '"': '\\"', "]": "\\]"},
+}
 
 
 @dataclass(frozen=True)
@@ -124,7 +162,7 @@ def _quote(kind: str, quoted: list[bool]) -> str | None:
 
 def _source(name: str, kind: str, values: list[str], warnings: list[str]) -> dict[str, Any]:
     shapes = {classify(v) for v in values}
-    if shapes == {"date"} or shapes == {"time"}:
+    if len(shapes) == 1 and next(iter(shapes)) in _FMT:
         return {"gen": "time.local", "fmt": _FMT[next(iter(shapes))]}
     if kind == "int" and "time" in name.lower():
         lengths = {len(v) for v in values}
@@ -143,13 +181,53 @@ def _source(name: str, kind: str, values: list[str], warnings: list[str]) -> dic
     return {"enum": [_typed(v, kind) for v in distinct[:MAX_ENUM]]}
 
 
-def _envelope(pris: list[int]) -> tuple[str, dict[str, Any]]:
+def _envelope(pris: list[int], kind: str = "pri") -> tuple[str, dict[str, Any]]:
     if not pris:
+        if kind == "rfc3164":  # a header without <PRI>: use user.info, what PAN-OS sends
+            return kind, {"type": kind, "facility": 1, "severity": 6}
         return "none", {"type": "none"}
     counts = Counter(pris)
     top = max(counts.values())
     pri = min(p for p, n in counts.items() if n == top)
-    return "pri", {"type": "pri", "facility": pri // 8, "severity": pri % 8}
+    return kind, {"type": kind, "facility": pri // 8, "severity": pri % 8}
+
+
+def _looks_bracket(samples: list[SampleText]) -> bool:
+    """Check Point style: an RFC 5424 header, then a `[key:"value"; ...]` body, on some line."""
+    options = KvBody.model_validate(BRACKET_BODY)
+    for sample in samples:
+        for raw in sample.text.split("\n"):
+            line = raw.rstrip("\r")
+            split = envelope.split(line)
+            if split.type != "rfc5424" or not split.body.startswith("[") or '"' not in split.body:
+                continue
+            try:
+                if parse_kv(split.body, options):
+                    return True
+            except KvParseError:
+                continue
+    return False
+
+
+def _rfc5424_envelope(pris: list[int], headers: list[dict[str, str]]) -> dict[str, Any]:
+    """Envelope options for RFC 5424 lines: PRI, UTC timestamps, app-name and PID range."""
+    env = _envelope(pris, "rfc5424")[1]
+    if env["type"] != "rfc5424":
+        env = {"type": "rfc5424", "facility": 1, "severity": 6}
+    if not headers:
+        return env
+    if all(h["timestamp"].endswith("Z") for h in headers):
+        env["timezone"] = "utc"
+    apps = Counter(h["app_name"] for h in headers if h["app_name"] != "-")
+    if apps:
+        env["app_name"] = {"const": apps.most_common(1)[0][0]}
+    pids = [int(h["procid"]) for h in headers if h["procid"].isdigit()]
+    if pids:
+        env["procid"] = {"gen": "int", "args": {"min": min(pids), "max": max(pids)}}
+    msgids = {h["msgid"] for h in headers if h["msgid"] != "-"}
+    if len(msgids) == 1:
+        env["msgid"] = {"const": msgids.pop()}
+    return env
 
 
 def _title(part: str) -> str:
@@ -165,13 +243,49 @@ def build_draft(
     product: str | None = None,
     log_type: str | None = None,
     today: date | None = None,
+    version_ref: str | None = None,
 ) -> Draft:
-    """Read KV lines from `samples`, keep those matching `select`, and write a draft profile."""
+    """Read KV or CSV lines from `samples`, keep those matching `select`, write a draft profile."""
     select = select or {}
     parts = profile_id.split(".")
     if len(parts) != 3:
         raise InputError(f"invalid --id '{profile_id}'; use vendor.product.log_type")
-    kv_options = KvBody(type="kv")
+    if any(looks_like_document(sample.text) for sample in samples):
+        return _build_xml_draft(
+            samples,
+            profile_id,
+            select=select,
+            vendor=vendor,
+            product=product,
+            log_type=log_type,
+            today=today,
+            version_ref=version_ref,
+        )
+    bracket = _looks_bracket(samples)
+    if not bracket and not _looks_json(samples) and _looks_csv(samples):
+        return _build_csv_draft(
+            samples,
+            profile_id,
+            select=select,
+            vendor=vendor,
+            product=product,
+            log_type=log_type,
+            today=today,
+            version_ref=version_ref,
+        )
+    if _looks_json(samples):
+        return _build_json_draft(
+            samples,
+            profile_id,
+            select=select,
+            vendor=vendor,
+            product=product,
+            log_type=log_type,
+            today=today,
+            version_ref=version_ref,
+        )
+    kv_options = KvBody.model_validate(BRACKET_BODY) if bracket else KvBody(type="kv")
+    headers: list[dict[str, str]] = []
     order: list[str] = []
     stats: dict[str, _Stats] = {}
     line_keys: list[set[str]] = []
@@ -194,6 +308,8 @@ def build_draft(
             if any(first.get(k) != to_text(v) for k, v in select.items()):
                 continue
             chosen += 1
+            if header := envelope.rfc5424_header(line):
+                headers.append(header)
             if match := _PRI.match(line):
                 pri = int(match[1])
                 if pri // 8 <= 23:
@@ -212,6 +328,8 @@ def build_draft(
             + (f" ({wanted})" if wanted else "; no parsable lines in the samples")
         )
     env_name, env = _envelope(pris)
+    if bracket and headers:
+        env_name, env = "rfc5424", _rfc5424_envelope(pris, headers)
     lines_total = len(line_keys)
     fields: list[dict[str, Any]] = []
     for name in order:
@@ -221,7 +339,7 @@ def build_draft(
         spec.update(_source(name, kind, item.values, warnings))
         if len(item.values) < lines_total:
             spec["optional"] = True
-        if (quote := _quote(kind, item.quoted)) is not None:
+        if not bracket and (quote := _quote(kind, item.quoted)) is not None:
             spec["quote"] = quote
         fields.append(spec)
     single = [n for n in order if len(stats[n].values) == 1] if lines_total > 1 else []
@@ -236,6 +354,7 @@ def build_draft(
         f"vendor: {_flow(vendor or _title(parts[0]))}",
         f"product: {_flow(product or _title(parts[1]))}",
         f"log_type: {_flow(log_type or parts[2])}",
+        *([f"version_ref: {_flow(version_ref)}"] if version_ref else []),
         "revision: 1",
         "status: draft",
         "provenance:",
@@ -248,7 +367,7 @@ def build_draft(
         f"  authored_by: {_flow({'agent': 'synthlog-scaffold', 'date': day})}",
         "format:",
         f"  envelope: {_flow(env)}",
-        "  body: {type: kv, quote_mode: strings}",
+        f"  body: {_flow(BRACKET_BODY)}" if bracket else "  body: {type: kv, quote_mode: strings}",
         "fields:",
         *(f"  - {_flow(f)}" for f in fields),
         "event_types:",
@@ -275,3 +394,554 @@ def _check_loads(text: str) -> None:
         raise ValidationFailed(f"scaffold produced an invalid draft: {exc}") from exc
     if issues := check_references(profile):
         raise ValidationFailed(f"scaffold produced an invalid draft: {issues[0].message}")
+
+
+# --- CSV --------------------------------------------------------------------------------------
+
+
+def _lines(sample: SampleText) -> list[str]:
+    return [raw.rstrip("\r") for raw in sample.text.split("\n") if raw.strip()]
+
+
+def _looks_csv(samples: list[SampleText]) -> bool:
+    """CSV when no line reads as KV and some line has at least five commas."""
+    kv = KvBody(type="kv")
+    commas = False
+    for sample in samples:
+        for line in _lines(sample):
+            body = envelope.split(line).body
+            try:
+                if parse_kv(body, kv):
+                    return False
+            except KvParseError:
+                pass
+            commas = commas or body.count(",") >= MIN_CSV_COMMAS
+    return commas
+
+
+_STAMP = re.compile(r"^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}$")
+
+
+def _is_panos(row: list[str]) -> bool:
+    return (
+        len(row) > len(_PANOS_HEADER)
+        and bool(_STAMP.match(row[1]) and _STAMP.match(row[6]))
+        and re.fullmatch(r"[A-Z][A-Z-]*", row[3]) is not None
+    )
+
+
+def _column_names(rows: list[list[str]]) -> list[str]:
+    """`colNN`, with the PAN-OS header names when the lines look like PAN-OS logs."""
+    names = [f"col{i + 1:02d}" for i in range(len(rows[0]))]
+    if all(_is_panos(r) for r in rows):
+        names[: len(_PANOS_HEADER)] = _PANOS_HEADER
+    return names
+
+
+def _cell(row: list[str], key: str) -> str | None:
+    """The value a `--select` key points at: a header name or `colNN`."""
+    if _is_panos(row) and key in _PANOS_HEADER:
+        return row[_PANOS_HEADER.index(key)]
+    match = re.fullmatch(r"col(\d+)", key)
+    index = int(match[1]) - 1 if match else -1
+    return row[index] if 0 <= index < len(row) else None
+
+
+def _csv_quote(values: list[str], quoted: list[bool], body: CsvBody) -> str | None:
+    """`always` when every sample value is quoted although plain quoting would not do it."""
+    if all(quoted) and not all(needs_quotes(v, body) for v in values):
+        return "always"
+    return None
+
+
+@dataclass(frozen=True)
+class _Row:
+    kind: str  # envelope type found in the sample
+    pri: int | None
+    values: list[str]
+    quoted: list[bool]
+
+
+def _build_csv_draft(
+    samples: list[SampleText],
+    profile_id: str,
+    *,
+    select: dict[str, str],
+    vendor: str | None,
+    product: str | None,
+    log_type: str | None,
+    today: date | None,
+    version_ref: str | None,
+) -> Draft:
+    parts = profile_id.split(".")
+    options = CsvBody(type="csv")
+    rows: list[_Row] = []
+    uses: list[SampleUse] = []
+    for sample in samples:
+        total = bad = chosen = 0
+        for line in _lines(sample):
+            total += 1
+            split = envelope.split(line)
+            try:
+                cells = parse_csv(split.body, options)
+            except CsvParseError:
+                bad += 1
+                continue
+            values = [c.value for c in cells]
+            if any(_cell(values, k) != to_text(v) for k, v in select.items()):
+                continue
+            chosen += 1
+            pri = int(m[1]) if (m := _PRI.match(line)) and int(m[1]) // 8 <= 23 else None
+            rows.append(_Row(split.type, pri, values, [c.quoted for c in cells]))
+        uses.append(SampleUse(ref=sample.ref, lines=total, selected=chosen, unparsed=bad))
+    if not rows:
+        wanted = ", ".join(f"{k}={v}" for k, v in select.items())
+        raise InputError("no sample line matches --select" + (f" ({wanted})" if wanted else ""))
+    widths = Counter(len(r.values) for r in rows)
+    width = max(widths, key=lambda w: (widths[w], w))
+    warnings: list[str] = []
+    if len(widths) > 1:
+        others = ", ".join(f"{w} ({n})" for w, n in sorted(widths.items()) if w != width)
+        warnings.append(
+            f"selected lines have {len(widths)} different column counts; the draft follows "
+            f"{width} columns ({widths[width]} line(s)) and ignores: {others}"
+        )
+    rows = [r for r in rows if len(r.values) == width]
+    names = _column_names([r.values for r in rows])
+    kind = "rfc3164" if any(r.kind == "rfc3164" for r in rows) else "pri"
+    env_name, env = _envelope([r.pri for r in rows if r.pri is not None], kind)
+    if all(r.kind == "none" for r in rows):
+        env_name, env = "none", {"type": "none"}
+    fields: list[dict[str, Any]] = []
+    for i, name in enumerate(names):
+        values = [r.values[i] for r in rows]
+        quoted = [r.quoted[i] for r in rows]
+        kind_ = "str" if "" in values else _field_type(values)
+        spec: dict[str, Any] = {"name": name, "type": kind_}
+        spec.update(_source(name, kind_, values, warnings))
+        if (q := _csv_quote(values, quoted, options)) is not None:
+            spec["quote"] = q
+        fields.append(spec)
+    distinct = [
+        n
+        for i, n in enumerate(names)
+        if len(rows) > 1
+        and all(r.values[i] for r in rows)
+        and len({r.values[i] for r in rows}) == len(rows)
+    ]
+    day = today or date.today()
+    out = [
+        f"# {width} columns, version_ref {version_ref or 'unknown (set version_ref)'}: "
+        "the column count is part of the shape check",
+        f"id: {profile_id}",
+        f"vendor: {_flow(vendor or _title(parts[0]))}",
+        f"product: {_flow(product or _title(parts[1]))}",
+        f"log_type: {_flow(log_type or parts[2])}",
+        *([f"version_ref: {_flow(version_ref)}"] if version_ref else []),
+        "revision: 1",
+        "status: draft",
+        "provenance:",
+        "  samples:",
+        *(f"    - {_flow(s.ref)}" for s in samples),
+    ]
+    if select:
+        out.append(f"  select: {_flow(select)}")
+    out += [
+        f"  authored_by: {_flow({'agent': 'synthlog-scaffold', 'date': day})}",
+        "format:",
+        f"  envelope: {_flow(env)}",
+        "  body: {type: csv}",
+        "fields:",
+        *(f"  - {_flow(f)}" for f in fields),
+        "event_types:",
+        "  - {name: default}",
+    ]
+    text = "\n".join(out) + "\n"
+    _check_loads(text)
+    return Draft(
+        text=text,
+        samples=uses,
+        fields=len(fields),
+        envelope=env_name,
+        single_line_fields=[],
+        distinct_fields=distinct,
+        warnings=warnings,
+    )
+
+
+# --- JSON -------------------------------------------------------------------------------------
+
+
+def _json_lines(sample: SampleText) -> list[str]:
+    return [raw.rstrip("\r") for raw in sample.text.split("\n") if raw.strip()]
+
+
+def _looks_json(samples: list[SampleText]) -> bool:
+    """JSON when some line is a JSON object."""
+    for sample in samples:
+        for line in _json_lines(sample):
+            if line.lstrip().startswith("{"):
+                try:
+                    parse_json(line)
+                except JsonParseError:
+                    continue
+                return True
+    return False
+
+
+def _fields_of(data: dict[str, Any], prefix: str = "") -> list[tuple[str, Any]]:
+    """(dotted name, value) per field: a scalar, an empty object, or a whole array."""
+    out: list[tuple[str, Any]] = []
+    for key, value in data.items():
+        name = f"{prefix}.{key}" if prefix else key
+        if isinstance(value, dict) and value:
+            out += _fields_of(value, name)
+        else:
+            out.append((name, value))
+    return out
+
+
+def _json_text(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _json_kind(values: list[Any]) -> str:
+    """Field type from JSON-native types: a string that looks like a number stays a string."""
+    kinds = {bool if isinstance(v, bool) else type(v) for v in values}
+    if kinds == {bool}:
+        return "bool"
+    if kinds == {int}:
+        return "int"
+    if kinds <= {int, float}:
+        return "float"
+    if kinds == {str} and {classify(v) for v in values} == {"ipv4"}:
+        return "ip"
+    return "str"
+
+
+def _skeleton(values: list[Any], path: str, warnings: list[str]) -> dict[str, Any]:
+    """One value spec that stands for all `values` seen at `path` inside an array."""
+    first = values[0]
+    if any(type(v) is not type(first) for v in values):
+        warnings.append(f"'{path}' mixes JSON types; the draft follows the first value")
+    if isinstance(first, dict):
+        dicts = [v for v in values if isinstance(v, dict)]
+        keys: list[str] = []
+        for item in dicts:
+            _merge_order(keys, list(item))
+        members = {
+            k: _skeleton([d[k] for d in dicts if k in d], f"{path}.{k}", warnings) for k in keys
+        }
+        return {"object": members}
+    if isinstance(first, list):
+        elements = [e for v in values if isinstance(v, list) for e in v]
+        return {"list": [_skeleton(elements, f"{path}[]", warnings)] if elements else []}
+    return {"const": first}
+
+
+def _json_source(name: str, kind: str, values: list[Any], warnings: list[str]) -> dict[str, Any]:
+    texts = [_json_text(v) for v in values]
+    if kind == "str" and {classify(t) for t in texts} == {"datetime_iso"}:
+        if all(t.endswith("Z") for t in texts):
+            fractions = all("." in t for t in texts)
+            return (
+                {"gen": "time.iso"}
+                if fractions
+                else {
+                    "gen": "time.utc",
+                    "fmt": "%Y-%m-%dT%H:%M:%SZ",
+                }
+            )
+    distinct = list(dict.fromkeys(values))
+    if kind == "bool":
+        return {"const": distinct[0]} if len(distinct) == 1 else {"enum": [True, False]}
+    return _source(name, kind, texts, warnings)
+
+
+def _build_json_draft(
+    samples: list[SampleText],
+    profile_id: str,
+    *,
+    select: dict[str, str],
+    vendor: str | None,
+    product: str | None,
+    log_type: str | None,
+    today: date | None,
+    version_ref: str | None,
+) -> Draft:
+    parts = profile_id.split(".")
+    order: list[str] = []
+    seen: dict[str, list[Any]] = {}
+    uses: list[SampleUse] = []
+    lines = 0
+    for sample in samples:
+        total = chosen = bad = 0
+        for line in _json_lines(sample):
+            total += 1
+            try:
+                pairs = parse_json(line)
+            except JsonParseError:
+                bad += 1
+                continue
+            first: dict[str, str] = {}
+            for pair in pairs:
+                first.setdefault(pair.key, pair.value)
+            if any(first.get(k) != to_text(v) for k, v in select.items()):
+                continue
+            chosen += 1
+            lines += 1
+            fields = _fields_of(json.loads(line))
+            _merge_order(order, [n for n, _ in fields])
+            for name, value in fields:
+                seen.setdefault(name, []).append(value)
+        uses.append(SampleUse(ref=sample.ref, lines=total, selected=chosen, unparsed=bad))
+    if not lines:
+        wanted = ", ".join(f"{k}={v}" for k, v in select.items())
+        raise InputError(
+            "no sample line matches --select"
+            + (f" ({wanted})" if wanted else "; no parsable lines in the samples")
+        )
+    warnings: list[str] = []
+    fields_out: list[dict[str, Any]] = []
+    for name in order:
+        values = seen[name]
+        present = [v for v in values if v is not None]
+        spec: dict[str, Any] = {"name": name}
+        if present and all(isinstance(v, list) for v in present):
+            warnings.append(f"'{name}' is an array: the draft has one merged element to review")
+            spec.update(_skeleton(present, name, warnings))
+        elif present and all(isinstance(v, dict) for v in present):
+            spec["object"] = {}  # an empty object in every sample
+        elif not present:
+            spec.update({"const": None})
+        else:
+            if any(isinstance(v, list | dict) for v in present):
+                warnings.append(f"'{name}' is a list in some samples and a value in others")
+                present = [v for v in present if not isinstance(v, list | dict)] or present[:1]
+            kind = _json_kind(present)
+            spec["type"] = kind
+            spec.update(_json_source(name, kind, present, warnings))
+        if len(values) < lines:
+            spec["optional"] = True
+        fields_out.append(spec)
+    single = [n for n in order if len(seen[n]) == 1] if lines > 1 else []
+    distinct = [
+        n
+        for n in order
+        if len(seen[n]) > 1 and len({_json_text(v) for v in seen[n]}) == len(seen[n])
+    ]
+    day = today or date.today()
+    out = [
+        f"id: {profile_id}",
+        f"vendor: {_flow(vendor or _title(parts[0]))}",
+        f"product: {_flow(product or _title(parts[1]))}",
+        f"log_type: {_flow(log_type or parts[2])}",
+        *([f"version_ref: {_flow(version_ref)}"] if version_ref else []),
+        "revision: 1",
+        "status: draft",
+        "provenance:",
+        "  samples:",
+        *(f"    - {_flow(s.ref)}" for s in samples),
+    ]
+    if select:
+        out.append(f"  select: {_flow(select)}")
+    out += [
+        f"  authored_by: {_flow({'agent': 'synthlog-scaffold', 'date': day})}",
+        "format:",
+        "  envelope: {type: none}",
+        "  body: {type: json}",
+        "fields:",
+        *(f"  - {_flow(f)}" for f in fields_out),
+        "event_types:",
+        "  - {name: default}",
+    ]
+    text = "\n".join(out) + "\n"
+    _check_loads(text)
+    return Draft(
+        text=text,
+        samples=uses,
+        fields=len(fields_out),
+        envelope="none",
+        single_line_fields=single,
+        distinct_fields=distinct,
+        warnings=warnings,
+    )
+
+
+# --- XML (Windows events) ---------------------------------------------------------------------
+
+_PER_EVENT = (
+    "System.EventID",
+    "System.Version",
+    "System.Level",
+    "System.Task",
+    "System.Opcode",
+    "System.Keywords",
+)
+_IMPLICIT = ("System.Correlation", "System.Security")
+_SEVEN_DIGITS = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}Z$")
+_MILLIS = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+
+
+def _xml_source(key: str, kind: str, values: list[str], warnings: list[str]) -> dict[str, Any]:
+    """Value source of one XML field: a time, a record counter, or the generic guess."""
+    if key == "System.TimeCreated.SystemTime":
+        if any(_SEVEN_DIGITS.match(v) for v in values):  # the XML's own form wins
+            return {"gen": "time.utc", "fmt": "%Y-%m-%dT%H:%M:%S.%f0Z"}
+        if all(_MILLIS.match(v) for v in values):
+            return {"gen": "time.iso"}
+    if key == "System.EventRecordID" and kind == "int":
+        return {"gen": "counter", "args": {"start": min(int(v) for v in values)}}
+    return _source(key, kind, values, warnings)
+
+
+def _build_xml_draft(
+    samples: list[SampleText],
+    profile_id: str,
+    *,
+    select: dict[str, str],
+    vendor: str | None,
+    product: str | None,
+    log_type: str | None,
+    today: date | None,
+    version_ref: str | None,
+) -> Draft:
+    parts = profile_id.split(".")
+    events: list[WinEvent] = []
+    uses: list[SampleUse] = []
+    warnings: list[str] = []
+    for sample in samples:
+        total = chosen = bad = 0
+        if not looks_like_document(sample.text):
+            warnings.append(f"{sample.ref}: not a Winlogbeat JSON document, skipped")
+            uses.append(SampleUse(ref=sample.ref, lines=0, selected=0, unparsed=0))
+            continue
+        for event in parse_document(sample.text):
+            total += 1
+            if isinstance(event, WinlogbeatError):
+                bad += 1
+                continue
+            first: dict[str, str] = {}
+            for pair in event.pairs:
+                first.setdefault(pair.key, pair.value)
+            if any(first.get(k) != to_text(v) for k, v in select.items()):
+                continue
+            chosen += 1
+            events.append(event)
+        uses.append(SampleUse(ref=sample.ref, lines=total, selected=chosen, unparsed=bad))
+    if not events:
+        wanted = ", ".join(f"{k}={v}" for k, v in select.items())
+        raise InputError(
+            "no sample event matches --select"
+            + (f" ({wanted})" if wanted else "; no Winlogbeat events in the samples")
+        )
+
+    def event_id(event: WinEvent) -> str:
+        return next(p.value for p in event.pairs if p.key == "System.EventID")
+
+    by_id: dict[str, list[WinEvent]] = {}
+    for event in events:
+        by_id.setdefault(event_id(event), []).append(event)
+    many = len(by_id) > 1
+    if any(not e.ordered for e in events):
+        warnings.append(
+            "some events have no event.original: the order of their EventData items is the "
+            "JSON object's, not the real one; check it against the Windows documentation"
+        )
+
+    fields: list[dict[str, Any]] = []
+    # System section: one list of keys, in the order of the first event
+    system_order: list[str] = []
+    for event in events:
+        _merge_order(system_order, [p.key for p in event.pairs if p.key.startswith("System.")])
+    system_values: dict[str, list[str]] = {k: [] for k in system_order}
+    for event in events:
+        for key, value in {p.key: p.value for p in event.pairs}.items():
+            if key in system_values:
+                system_values[key].append(value)
+    first_id = next(iter(by_id))
+    per_type: dict[str, dict[str, Any]] = {i: {} for i in by_id}
+    for key in system_order:
+        values = system_values[key]
+        if key in _IMPLICIT and not any(values):
+            continue  # an empty <Correlation/> or <Security/>: the formatter always writes it
+        if many and key in _PER_EVENT:
+            firsts = {
+                i: [p.value for e in group for p in e.pairs if p.key == key]
+                for i, group in by_id.items()
+            }
+            base = firsts[first_id]
+            for i, found in firsts.items():
+                if found and set(found) != set(base) and len(set(found)) == 1:
+                    per_type[i][key] = _typed(found[0], _field_type(found))
+            values = base
+        kind = _field_type(values)
+        spec: dict[str, Any] = {"name": key, "type": kind}
+        spec.update(_xml_source(key, kind, values, warnings))
+        fields.append(spec)
+    # EventData: one group per event ID
+    seen: dict[str, dict[str, list[str]]] = {}
+    for i, group in by_id.items():
+        order: list[str] = []
+        values: dict[str, list[str]] = {}
+        for event in group:
+            data = [p for p in event.pairs if p.key.startswith("EventData.")]
+            _merge_order(order, [p.key for p in data])
+            for pair in data:
+                values.setdefault(pair.key, []).append(pair.value)
+        seen[i] = values
+        for key in order:
+            name = f"e{i}.{key.partition('.')[2]}" if many else key
+            kind = _field_type(values[key])
+            spec = {"name": name, "type": kind}
+            spec.update(_source(name, kind, values[key], warnings))
+            if len(values[key]) < len(group):
+                spec["optional"] = True
+            fields.append(spec)
+    event_types: list[dict[str, Any]] = []
+    for i, group in by_id.items():
+        item: dict[str, Any] = {"name": f"event_{i}" if many else "default"}
+        if many:
+            item["weight"] = len(group)
+            item["include"] = ["System.*", f"e{i}.*"]
+        if per_type[i]:
+            item["set"] = per_type[i]
+        event_types.append(item)
+    day = today or date.today()
+    out = [
+        f"id: {profile_id}",
+        f"vendor: {_flow(vendor or _title(parts[0]))}",
+        f"product: {_flow(product or _title(parts[1]))}",
+        f"log_type: {_flow(log_type or parts[2])}",
+        *([f"version_ref: {_flow(version_ref)}"] if version_ref else []),
+        "revision: 1",
+        "status: draft",
+        "provenance:",
+        "  samples:",
+        *(f"    - {_flow(s.ref)}" for s in samples),
+    ]
+    if select:
+        out.append(f"  select: {_flow(select)}")
+    out += [
+        f"  authored_by: {_flow({'agent': 'synthlog-scaffold', 'date': day})}",
+        "format:",
+        "  envelope: {type: none}",
+        "  body: {type: xml}",
+        "fields:",
+        *(f"  - {_flow(f)}" for f in fields),
+        "event_types:",
+        *(f"  - {_flow(e)}" for e in event_types),
+    ]
+    text = "\n".join(out) + "\n"
+    _check_loads(text)
+    return Draft(
+        text=text,
+        samples=uses,
+        fields=len(fields),
+        envelope="none",
+        single_line_fields=[],
+        distinct_fields=[],
+        warnings=warnings,
+    )

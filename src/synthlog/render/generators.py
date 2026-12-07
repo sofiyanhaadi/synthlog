@@ -46,17 +46,34 @@ def _fmt(spec: ValueSpec) -> str:
     return spec.fmt or DEFAULT_FMT
 
 
+def _shifted(spec: ValueSpec, st: GenState) -> datetime:
+    """Event time moved by args `offset_s` (default 0) plus a random 0..`jitter_s` seconds.
+
+    Only draws from the rng when `jitter_s` is given, so profiles without it are unaffected.
+    """
+    seconds = float(_int_arg(spec, "offset_s", 0))
+    if (jitter := _int_arg(spec, "jitter_s", 0)) > 0:
+        seconds += st.rng.randrange(jitter)
+    return st.time + timedelta(seconds=seconds)
+
+
 def _time_local(spec: ValueSpec, st: GenState) -> str:
-    return st.time.astimezone(st.local_tz).strftime(_fmt(spec))
+    return _shifted(spec, st).astimezone(st.local_tz).strftime(_fmt(spec))
 
 
 def _time_utc(spec: ValueSpec, st: GenState) -> str:
-    return st.time.astimezone(UTC).strftime(_fmt(spec))
+    return _shifted(spec, st).astimezone(UTC).strftime(_fmt(spec))
 
 
 def _time_iso(spec: ValueSpec, st: GenState) -> str:
-    t = st.time.astimezone(UTC)
+    t = _shifted(spec, st).astimezone(UTC)
     return f"{t:%Y-%m-%dT%H:%M:%S}.{t.microsecond // 1000:03d}Z"
+
+
+def _time_iso_local(spec: ValueSpec, st: GenState) -> str:
+    t = _shifted(spec, st).astimezone(st.local_tz)
+    offset = t.strftime("%z")
+    return f"{t:%Y-%m-%dT%H:%M:%S}.{t.microsecond // 1000:03d}{offset[:3]}:{offset[3:]}"
 
 
 def _epoch_s(spec: ValueSpec, st: GenState) -> int:
@@ -82,11 +99,13 @@ def _int_arg(spec: ValueSpec, key: str, default: int) -> int:
     return value
 
 
-def _counter(spec: ValueSpec, st: GenState) -> int:
+def _counter(spec: ValueSpec, st: GenState) -> int | str:
+    """Per device and field; with arg `width` the number is zero-padded text (`00042`)."""
     key = (st.device_id, st.field)
     value = st.counters.get(key, _int_arg(spec, "start", 1))
     st.counters[key] = value + 1
-    return value
+    width = _int_arg(spec, "width", 0)
+    return f"{value:0{width}d}" if width > 0 else value
 
 
 def _int(spec: ValueSpec, st: GenState) -> int:
@@ -100,7 +119,30 @@ def _hex(spec: ValueSpec, st: GenState) -> str:
     length = _int_arg(spec, "length", 8)
     if length < 1:
         raise InputError("generator 'hex': length must be at least 1")
-    return f"{st.rng.getrandbits(4 * length):0{length}x}"
+    number = st.rng.getrandbits(4 * length)
+    prefix = str(spec.args.get("prefix", ""))
+    if spec.args.get("pad", True) is False:  # `0x1a2c` style: no leading zeros
+        return f"{prefix}{number:x}"
+    return f"{prefix}{number:0{length}x}"
+
+
+def _hex_list(spec: ValueSpec, st: GenState) -> str:
+    """Random numbers as unpadded `0x` hex in a wrapped list, e.g. a Check Point loguid.
+
+    Args: count (4), bits per number (32), prefix ("0x"), sep (","), wrap ("{}": opening and
+    closing text), first_epoch (true: the first number is the event time in seconds).
+    """
+    count, bits = _int_arg(spec, "count", 4), _int_arg(spec, "bits", 32)
+    if count < 1 or bits < 1:
+        raise InputError("generator 'hex_list': count and bits must be at least 1")
+    prefix, sep = str(spec.args.get("prefix", "0x")), str(spec.args.get("sep", ","))
+    wrap = str(spec.args.get("wrap", "{}"))
+    numbers = [st.rng.getrandbits(bits) for _ in range(count)]
+    if spec.args.get("first_epoch") is True:
+        numbers[0] = _micros(st.time) // 1_000_000
+    inner = sep.join(f"{prefix}{n:x}" for n in numbers)
+    half = len(wrap) // 2
+    return wrap[:half] + inner + wrap[half:]
 
 
 def _ip(spec: ValueSpec, st: GenState) -> str:
@@ -118,6 +160,7 @@ _FUNCS: dict[str, Callable[[ValueSpec, GenState], Any]] = {
     "time.local": _time_local,
     "time.utc": _time_utc,
     "time.iso": _time_iso,
+    "time.iso_local": _time_iso_local,
     "time.epoch_s": _epoch_s,
     "time.epoch_ms": _epoch_ms,
     "time.epoch_ns": _epoch_ns,
@@ -125,6 +168,7 @@ _FUNCS: dict[str, Callable[[ValueSpec, GenState], Any]] = {
     "counter": _counter,
     "int": _int,
     "hex": _hex,
+    "hex_list": _hex_list,
     "ip": _ip,
 }
 assert set(_FUNCS) == GENERATORS  # every schema generator has an implementation

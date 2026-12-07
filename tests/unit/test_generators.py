@@ -45,6 +45,11 @@ def test_time_generators():
     assert gen("time.utc", st) == "2026-11-30T07:00:05"
     assert gen("time.utc", st, fmt="%Y-%m-%d") == "2026-11-30"
     assert gen("time.iso", st) == "2026-11-30T07:00:05.123Z"
+    assert gen("time.iso_local", st) == "2026-11-30T14:00:05.123+07:00"
+    assert gen("time.iso_local", state(local_tz=timezone(timedelta(hours=-5, minutes=-30)))) == (
+        "2026-11-30T01:30:05.123-05:30"
+    )
+    assert gen("time.iso_local") == "2026-11-30T07:00:05.123+00:00"
 
 
 def test_epoch_generators():

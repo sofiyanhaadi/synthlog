@@ -15,10 +15,16 @@ from synthlog.profiles.schema import (
     Format,
     Profile,
     ValueSpec,
+    field_matches,
+    nested_specs,
 )
 from synthlog.render.context import Context, build_context, lookup
 from synthlog.render.formats import envelope as envelope_format
+from synthlog.render.formats.csv import CsvItem, format_csv
+from synthlog.render.formats.json import JsonItem, format_json
 from synthlog.render.formats.kv import KvItem, format_kv, to_text
+from synthlog.render.formats.wazuh_eventchannel import format_wazuh_eventchannel
+from synthlog.render.formats.xml import XmlItem, format_xml
 from synthlog.render.generators import GenState, generate, tz_from_offset
 
 
@@ -30,6 +36,7 @@ class _Field:
     omit_prob: float
     quote: str
     spec: ValueSpec
+    internal: bool = False
 
 
 @dataclass(frozen=True)
@@ -47,10 +54,12 @@ class RenderedEvent:
 
 
 def _deps(spec: ValueSpec) -> set[str]:
-    deps = set(TEMPLATE_REF_RE.findall(spec.template or ""))
-    for ref in [spec.from_, *spec.match.values()]:
-        if ref and ref.startswith("event."):
-            deps.add(ref.split(".", 1)[1])
+    deps: set[str] = set()
+    for part in nested_specs(spec):
+        deps |= set(TEMPLATE_REF_RE.findall(part.template or ""))
+        for ref in [part.from_, *part.match.values()]:
+            if ref and ref.startswith("event."):
+                deps.add(ref.split(".", 1)[1])
     return deps
 
 
@@ -74,12 +83,20 @@ def _dependency_order(fields: list[_Field]) -> list[_Field]:
     return ordered
 
 
-def _build_plan(profile: Profile, event: EventType) -> _Plan:
+_BLANK = ValueSpec(const="")
+_SKIP: Any = object()  # a nested value left out by `omit_empty`
+
+
+def _build_plan(profile: Profile, event: EventType, positional: bool = False) -> _Plan:
+    """Fields of one event type. In a positional body (CSV) a field an event type leaves out
+    stays as an empty column, so every line keeps the same columns."""
     chosen = []
     for spec in profile.fields:
-        if event.include is not None and spec.name not in event.include:
-            continue
-        if spec.name in event.exclude:
+        left_out = (
+            event.include is not None
+            and not any(field_matches(p, spec.name) for p in event.include)
+        ) or any(field_matches(p, spec.name) for p in event.exclude)
+        if left_out and not positional:
             continue
         override = event.set.get(spec.name)
         chosen.append(
@@ -89,10 +106,12 @@ def _build_plan(profile: Profile, event: EventType) -> _Plan:
                 optional=spec.optional,
                 omit_prob=spec.omit_prob,
                 quote=spec.quote,
-                spec=override if override is not None else spec,
+                spec=_BLANK if left_out else (override if override is not None else spec),
+                internal=spec.internal,
             )
         )
-    return _Plan(event=event, output=chosen, order=_dependency_order(chosen))
+    shown = [f for f in chosen if not f.internal]
+    return _Plan(event=event, output=shown, order=_dependency_order(chosen))
 
 
 def _item_attrs(item: Any) -> dict[str, Any]:
@@ -118,12 +137,12 @@ class Engine:
         self.profile = profile
         self.rng = rng
         self.format = self._select_format(profile, representation)
-        if self.format.body.type != "kv":
+        if self.format.body.type not in ("kv", "csv", "json", "xml"):
             raise InputError(f"body type '{self.format.body.type}' is not supported yet")
-        envelope_format.check_supported(self.format.envelope)
         self.run = run or {}
         self.env = env if env is not None else {"org.timezone": "UTC"}
-        self._plans = [_build_plan(profile, e) for e in profile.event_types]
+        positional = self.format.body.type == "csv"
+        self._plans = [_build_plan(profile, e, positional) for e in profile.event_types]
         self._weights = [e.weight for e in profile.event_types]
         self._counters: dict[tuple[str, str], int] = {}
 
@@ -170,6 +189,14 @@ class Engine:
     ) -> Any:
         if "const" in spec.model_fields_set:
             value = spec.const
+        elif spec.list_ is not None:
+            items = (self._value(s, name, ctx, state, pick_cache) for s in spec.list_)
+            value = [v for v in items if v is not _SKIP]
+        elif spec.object_ is not None:
+            members = {
+                k: self._value(s, name, ctx, state, pick_cache) for k, s in spec.object_.items()
+            }
+            value = {k: v for k, v in members.items() if v is not _SKIP}
         elif spec.from_ is not None:
             value = lookup(ctx, spec.from_)
         elif spec.gen is not None:
@@ -187,6 +214,10 @@ class Engine:
             value = spec.map.get(str(value), value)
         if value is None:
             value = spec.default
+        if spec.split is not None and isinstance(value, str):
+            value = [p.strip() for p in value.split(spec.split) if p.strip()]
+        if spec.omit_empty and (value is None or value == ""):
+            return _SKIP
         return value
 
     def _severity(self, ctx: Context, state: GenState, cache: dict[Any, Any]) -> int:
@@ -200,7 +231,14 @@ class Engine:
             raise InputError(f"envelope severity resolved to {value}, expected 0-7")
         return value
 
-    def render(self, device: Device, activity: dict[str, Any], when: datetime) -> RenderedEvent:
+    def render(
+        self,
+        device: Device,
+        activity: dict[str, Any],
+        when: datetime,
+        host: dict[str, Any] | None = None,
+        user: dict[str, Any] | None = None,
+    ) -> RenderedEvent:
         plan = self.rng.choices(self._plans, weights=self._weights)[0]
         values: dict[str, Any] = {}
         ctx = build_context(
@@ -209,6 +247,8 @@ class Engine:
             event=values,
             env=self.env,
             run=self.run,
+            host=host,
+            user=user,
         )
         state = GenState(
             rng=self.rng,
@@ -221,23 +261,67 @@ class Engine:
         omitted: set[str] = set()
         for item in plan.order:
             value = self._value(item.spec, item.name, ctx, state, cache)
+            if value is _SKIP:
+                value = None
             if item.optional and (
                 value is None or (item.omit_prob > 0 and self.rng.random() < item.omit_prob)
             ):
                 omitted.add(item.name)
                 value = None
             values[item.name] = value
-        items = [
-            KvItem(f.name, f.type, f.quote, values[f.name])
-            for f in plan.output
-            if f.name not in omitted
-        ]
         body = self.format.body
-        assert body.type == "kv"
-        text = format_kv(body, items)
+        if body.type == "csv":  # positional: an omitted optional field is an empty column
+            cells = [CsvItem(f.quote, values[f.name]) for f in plan.output]
+            text = format_csv(body, cells)
+        elif body.type == "json" and body.style == "wazuh_eventchannel":
+            # an omitted item stays in the list (empty): `%n` of the message counts every item
+            cells = [XmlItem(f.name, values[f.name]) for f in plan.output]
+            text = format_wazuh_eventchannel(body, cells)
+        elif body.type == "json":
+            members = [
+                JsonItem(f.name, f.type, values[f.name])
+                for f in plan.output
+                if f.name not in omitted
+            ]
+            text = format_json(body, members)
+        elif body.type == "xml":
+            cells = [XmlItem(f.name, values[f.name]) for f in plan.output if f.name not in omitted]
+            text = format_xml(body, cells)
+        else:
+            assert body.type == "kv"
+            items = [
+                KvItem(f.name, f.type, f.quote, values[f.name])
+                for f in plan.output
+                if f.name not in omitted
+            ]
+            text = format_kv(body, items)
+        env = self.format.envelope
         line = envelope_format.wrap(
-            self.format.envelope,
-            self._severity(ctx, state, cache) if self.format.envelope.type == "pri" else 0,
+            env,
+            self._severity(ctx, state, cache) if env.type in ("pri", "rfc3164", "rfc5424") else 0,
             text,
+            when=when.astimezone(self._header_tz(device)),
+            hostname=self._hostname(ctx, state, cache),
+            app_name=self._header_value("app_name", ctx, state, cache),
+            procid=self._header_value("procid", ctx, state, cache),
+            msgid=self._header_value("msgid", ctx, state, cache),
         )
         return RenderedEvent(event_type=plan.event.name, line=line, values=values)
+
+    def _header_tz(self, device: Device) -> tzinfo:
+        return UTC if self.format.envelope.timezone == "utc" else tz_from_offset(device.tz_offset)
+
+    def _hostname(self, ctx: Context, state: GenState, cache: dict[Any, Any]) -> str:
+        spec = self.format.envelope.hostname
+        if self.format.envelope.type not in ("rfc3164", "rfc5424"):
+            return ""
+        if spec is None:
+            return to_text(lookup(ctx, "device.hostname"))
+        return to_text(self._value(spec, "hostname", ctx, state, cache))
+
+    def _header_value(self, name: str, ctx: Context, state: GenState, cache: dict[Any, Any]) -> str:
+        """An rfc5424 header field (app_name, procid, msgid); empty when unset."""
+        spec: ValueSpec | None = getattr(self.format.envelope, name)
+        if self.format.envelope.type != "rfc5424" or spec is None:
+            return ""
+        return to_text(self._value(spec, name, ctx, state, cache))

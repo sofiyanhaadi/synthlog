@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import re
+from dataclasses import dataclass
+
 from synthlog.config import load_config
 from synthlog.errors import InputError, ValidationFailed
-from synthlog.models.validation import ValidateResult, WazuhLine, WazuhResult
+from synthlog.models.validation import RuleCheck, ValidateResult, WazuhLine, WazuhResult
 from synthlog.pipeline.fire import render_events
-from synthlog.profiles.schema import KvBody
+from synthlog.profiles.schema import SiemExpectation
 from synthlog.services import profiles
 from synthlog.validate import shape
 from synthlog.validate.parsers import envelope
-from synthlog.validate.references import load_reference
+from synthlog.validate.references import Body, LineError, load_reference, parse_line
 from synthlog.validate.targets.wazuh import LogtestResult, WazuhClient, client_from_env
 
 MAX_SAMPLES = 20
@@ -35,31 +38,180 @@ def _judge(line: WazuhLine, found: LogtestResult, accepted: list[str], rule: str
         want = accepted[0] if len(accepted) == 1 else "one of " + ", ".join(accepted)
         problems.append(f"expected decoder {want}, got {got}")
     if rule is not None and found.rule_id != rule:
-        problems.append(f"expected rule {rule}, got {found.rule_id or 'none'}")
+        got_rule = found.rule_id or "none"
+        if found.rule_description:
+            got_rule += f" ({found.rule_description})"
+        problems.append(f"expected rule {rule}, got {got_rule}; decoder {found.decoder or 'none'}")
     line.problem = "; ".join(problems) or None
     line.ok = not problems
+
+
+def _event_id(raw: str, body: Body) -> str:
+    """Event ID of a Windows event line, '' for any other line or one that does not parse."""
+    try:
+        return shape.event_id(parse_line(raw, body))
+    except LineError:
+        return ""
+
+
+def _rule_for(rules: dict[str, str], event_type: str | None, event_id: str) -> str | None:
+    """The expected rule: by event type first, then by event ID."""
+    return rules.get(event_type or "") or rules.get(event_id) if rules else None
+
+
+def _check_fields(line: WazuhLine, found: LogtestResult, fields: list[str]) -> None:
+    missing = [f for f in fields if not found.has_field(f)]
+    if missing:
+        problem = "not decoded: " + ", ".join(missing)
+        line.problem = f"{line.problem}; {problem}" if line.problem else problem
+        line.ok = False
+
+
+@dataclass
+class _Sent:
+    """One line sent to /logtest, kept for the rule-definition check."""
+
+    key_type: str | None
+    event_id: str
+    found: LogtestResult
 
 
 def _run(
     client: WazuhClient,
     samples: list[str],
     rendered: list[tuple[str, str]],
-    decoders: list[str],
+    expectation: SiemExpectation,
     rules: dict[str, str],
+    body: Body,
     result: WazuhResult,
-) -> None:
-    for i, raw in enumerate(samples, start=1):
-        sent = envelope.split(raw).body
-        line = WazuhLine(source="sample", index=i, line=_shorten(sent), ok=False)
-        _judge(line, client.logtest(sent), decoders, None)
-        result.lines.append(line)
-    for i, (event_type, raw) in enumerate(rendered, start=1):
-        sent = envelope.split(raw).body
+) -> list[_Sent]:
+    decoders = expectation.decoders
+    by_line = rules if expectation.rules_check == "logtest" else {}
+    where = {"log_format": expectation.log_format, "location": expectation.location}
+    sent_lines: list[_Sent] = []
+    todo = [("sample", None, raw) for raw in samples] + [
+        ("rendered", event_type, raw) for event_type, raw in rendered
+    ]
+    counters = {"sample": 0, "rendered": 0}
+    for source, event_type, raw in todo:
+        counters[source] += 1
+        sent = envelope.strip_pri(raw)
         line = WazuhLine(
-            source="rendered", index=i, event_type=event_type, line=_shorten(sent), ok=False
+            source=source,
+            index=counters[source],
+            event_type=event_type,
+            line=_shorten(sent),
+            ok=False,
         )
-        _judge(line, client.logtest(sent), decoders, rules.get(event_type))
+        eid = _event_id(raw, body)
+        rule = _rule_for(by_line, event_type, eid) if source == "rendered" else by_line.get(eid)
+        found = client.logtest(sent, **where)
+        _judge(line, found, decoders, rule)
+        _check_fields(line, found, expectation.fields)
         result.lines.append(line)
+        sent_lines.append(_Sent(event_type, eid, found))
+    return sent_lines
+
+
+# --- rules checked against their definitions -------------------------------------------------
+
+_OS_CLASSES = {
+    ".": ".",
+    "p": r"[!-/:-@\[-`{-~]",
+    "s": r"\s",
+    "S": r"\S",
+    "d": r"\d",
+    "D": r"\D",
+    "w": r"[\w@-]",
+    "W": r"[^\w@-]",
+    "t": r"\t",
+    "$": r"\$",
+    "(": r"\(",
+    ")": r"\)",
+    "\\": r"\\",
+    "|": r"\|",
+    "<": "<",
+    ">": ">",
+}
+
+
+def _os_regex(pattern: str) -> re.Pattern[str]:
+    """Python regex for a Wazuh OS_Regex pattern (the classes rules use on fields)."""
+    out, i = [], 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "\\" and i + 1 < len(pattern):
+            out.append(_OS_CLASSES.get(pattern[i + 1], re.escape(pattern[i + 1])))
+            i += 2
+            continue
+        out.append(ch if ch in "^$|+*()" else re.escape(ch))
+        i += 1
+    return re.compile("".join(out))
+
+
+def _field_conditions(details: dict) -> list[tuple[str, re.Pattern[str], bool]]:
+    """`(field, regex, negate)` for each field condition of a rule definition."""
+    conditions = []
+    for name, spec in details.items():
+        if not isinstance(spec, dict) or "pattern" not in spec or "." not in name:
+            continue
+        pattern = str(spec["pattern"])
+        try:
+            regex = re.compile(pattern) if spec.get("type") == "pcre2" else _os_regex(pattern)
+        except re.error:
+            continue
+        conditions.append((name, regex, spec.get("negate") == "yes"))
+    return conditions
+
+
+def _value(data: dict | None, path: str) -> str | None:
+    node: object = data
+    for part in path.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node if isinstance(node, str) else None
+
+
+def _check_definitions(
+    client: WazuhClient, rules: dict[str, str], sent: list[_Sent], result: WazuhResult
+) -> None:
+    """Check each expected rule against its definition and the fields Wazuh decoded.
+
+    A rule passes when the manager has it and every field condition it states holds for every
+    sent line of its event type or event ID (its `if_sid` parents are not followed).
+    """
+    definitions = client.rules(sorted(set(rules.values())))
+    for key, rule_id in rules.items():
+        check = RuleCheck(key=key, rule_id=rule_id, ok=False)
+        result.rule_checks.append(check)
+        definition = definitions.get(rule_id)
+        if definition is None:
+            check.problem = "rule not found on the manager"
+            continue
+        check.level = definition.get("level") if isinstance(definition.get("level"), int) else None
+        check.description = definition.get("description")
+        lines = [s for s in sent if key in (s.key_type, s.event_id)]
+        if not lines:
+            check.problem = "no sent line has this event type or event ID"
+            continue
+        conditions = _field_conditions(definition.get("details") or {})
+        failed = []
+        for name, regex, negate in conditions:
+            for s in lines:
+                value = _value(s.found.data, name)
+                hit = value is not None and regex.search(value) is not None
+                if hit == negate:
+                    shown = "missing" if value is None else repr(value[:60])
+                    failed.append(
+                        f"{name} {shown} {'matches' if negate else 'fails'} "
+                        f"{'negated ' if negate else ''}condition"
+                    )
+                    break
+        if failed:
+            check.problem = "; ".join(failed)
+        else:
+            check.ok = True
 
 
 def validate_wazuh(
@@ -76,9 +228,10 @@ def validate_wazuh(
     """Shape-check the profile, then send its samples and rendered lines to Wazuh `/logtest`.
 
     Samples are the profile's selected reference lines; rendered lines are the first events of
-    the same seed-1 run the shape check uses. The PRI header is stripped from both. Raises
-    InputError (2) for bad input, ValidationFailed (1) on any mismatch, SendError (3) when the
-    API cannot be reached or refuses the credentials.
+    the same seed-1 run the shape check uses. The PRI is stripped from both, as a syslog
+    receiver does; an RFC 3164 header stays. Raises InputError (2) for bad input,
+    ValidationFailed (1) on any mismatch, SendError (3) when the API cannot be reached or
+    refuses the credentials.
     """
     path, profile = profiles.load_target(target, workspace)
     expectation = profile.validation.get("wazuh")
@@ -87,6 +240,7 @@ def validate_wazuh(
             f"profile '{profile.id}' has no validation.wazuh decoder or rules to check",
             path="validation.wazuh",
         )
+    representation = representation or expectation.representation
     client, warnings = client_from_env(url, ca_cert=ca_cert, insecure=insecure)
     try:
         result = shape.check_shape(
@@ -97,8 +251,7 @@ def validate_wazuh(
             events=events,
         )
         rep, fmt = shape.resolve_format(profile, representation)
-        assert isinstance(fmt.body, KvBody)  # check_shape rejected other bodies
-        reference = load_reference(profile, fmt.body, load_config().samples)
+        reference = load_reference(profile, fmt.body, load_config().samples, fmt.samples or None)
         samples = reference.raw[:MAX_SAMPLES]
         _, stream = render_events(
             profile,
@@ -112,6 +265,8 @@ def validate_wazuh(
         rules = {k: str(v) for k, v in expectation.rules.items()}
         wazuh = WazuhResult(
             url=client.base_url,
+            rules_check=expectation.rules_check,
+            fields=list(expectation.fields),
             decoders=expectation.decoders,
             rules=rules,
             insecure=insecure,
@@ -121,7 +276,9 @@ def validate_wazuh(
         result.warnings.extend(warnings)
         result.wazuh = wazuh
         wazuh.api_version = str(client.info().get("api_version") or "") or None
-        _run(client, samples, rendered, expectation.decoders, rules, wazuh)
+        sent = _run(client, samples, rendered, expectation, rules, fmt.body, wazuh)
+        if expectation.rules_check == "definition":
+            _check_definitions(client, rules, sent, wazuh)
     finally:
         client.close()
     for x in wazuh.lines:
@@ -129,16 +286,25 @@ def validate_wazuh(
             wazuh.decoded_by[x.matched] = wazuh.decoded_by.get(x.matched, 0) + 1
     wazuh.samples_ok = sum(1 for x in wazuh.lines if x.source == "sample" and x.ok)
     wazuh.rendered_ok = sum(1 for x in wazuh.lines if x.source == "rendered" and x.ok)
+    rules_ok = all(c.ok for c in wazuh.rule_checks)
     wazuh.passed = (
-        wazuh.samples_ok == wazuh.samples_sent and wazuh.rendered_ok == wazuh.rendered_sent
+        wazuh.samples_ok == wazuh.samples_sent
+        and wazuh.rendered_ok == wazuh.rendered_sent
+        and rules_ok
     )
     if not wazuh.passed:
         result.passed = False
-        bad = next(x for x in wazuh.lines if not x.ok)
+        bad = next((x for x in wazuh.lines if not x.ok), None)
+        if bad is not None:
+            first = f"{bad.source} #{bad.index}: {bad.problem}"
+        else:
+            rc = next(c for c in wazuh.rule_checks if not c.ok)
+            first = f"rule {rc.rule_id} for {rc.key}: {rc.problem}"
+        failed_rules = sum(1 for c in wazuh.rule_checks if not c.ok)
         raise ValidationFailed(
             f"wazuh check failed: {wazuh.samples_sent - wazuh.samples_ok} sample and "
-            f"{wazuh.rendered_sent - wazuh.rendered_ok} rendered line(s) did not match; first: "
-            f"{bad.source} #{bad.index}: {bad.problem}",
+            f"{wazuh.rendered_sent - wazuh.rendered_ok} rendered line(s) did not match, "
+            f"{failed_rules} rule definition(s) did not fit; first: {first}",
             data=result.model_dump(mode="json"),
         )
     if mark and profile.status == "draft":
