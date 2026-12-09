@@ -68,19 +68,23 @@ def _messages() -> dict[str, Any]:
 
 
 def severity_value(keywords: str | None, level: str | None) -> str:
-    """`AUDIT_FAILURE`/`AUDIT_SUCCESS` from the keyword bits, else the name of the level."""
+    """`win.system.severityValue` as Wazuh's winevtchannel decoder derives it.
+
+    Levels 1-5 give their name. Level 0 gives AUDIT_FAILURE or AUDIT_SUCCESS from the keyword
+    bits, else UNKNOWN; any other level is UNKNOWN. (A missing level counts as 4, as before.)
+    """
     try:
         bits = int(keywords or "0", 16)
     except ValueError:
         bits = 0
-    if bits & AUDIT_FAILURE:
-        return "AUDIT_FAILURE"
-    if bits & AUDIT_SUCCESS:
-        return "AUDIT_SUCCESS"
-    try:
-        return LEVELS.get(int(level or "4"), "INFORMATION")
-    except ValueError:
-        return "INFORMATION"
+    match = re.match(r"\s*[+-]?\d+", level) if level is not None else None
+    number = int(match[0]) if match else (4 if level is None else 0)  # strtol: no digits is 0
+    if number == 0:
+        if bits & AUDIT_FAILURE:
+            return "AUDIT_FAILURE"
+        if bits & AUDIT_SUCCESS:
+            return "AUDIT_SUCCESS"
+    return LEVELS.get(number, "UNKNOWN")
 
 
 def lower_first(name: str) -> str:

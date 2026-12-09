@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: utm/ips
 version_ref: "FortiOS 7.4"
-revision: 2
+revision: 3
 status: approved
 description: FortiGate IPS signature log. One line per detected or blocked IPS signature hit.
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
   select: {type: utm, subtype: ips}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-04, sha256: 3f9538fe43bc54beb3bf55b8c40724debd5c806789a8c766dbe20fdac64f3936}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-09, sha256: ee57203e5847c46682bf1002e5235f39be66b05e7eb2ab7a8608b19d908b0cb6}
 format:
   envelope:
     type: pri
@@ -119,6 +119,164 @@ pools:
       craction: 8192
       verified: true
       source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
+    # Seed from FortiGuard Encyclopedia (checked in a browser, 9 December 2026): name, id, CVE and
+    # severity are FortiGuard's (severity from the Risk rating, 5 = critical, 4 = high). Not seen on
+    # those pages: the `msg` group prefix (assumed: web_server for web-facing targets, applications3
+    # otherwise) and, for three entries, the severity (critical from the CVE's CVSS; marked below).
+    # crscore/craction follow the existing entries per severity.
+    - cve: CVE-2017-0144
+      name: MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution
+      id: 43796
+      severity: critical
+      msg: "applications3: MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/43796
+    - cve: CVE-2014-6271
+      name: Bash.Function.Definitions.Remote.Code.Execution
+      id: 39294
+      severity: critical
+      msg: "web_server: Bash.Function.Definitions.Remote.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/39294
+    - cve: CVE-2017-5638
+      name: Apache.Struts.2.Jakarta.Multipart.Parser.Code.Execution
+      id: 43745
+      severity: critical
+      msg: "web_server: Apache.Struts.2.Jakarta.Multipart.Parser.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/43745
+    - cve: CVE-2021-26855
+      name: MS.Exchange.Server.ProxyRequestHandler.Remote.Code.Execution
+      id: 49950
+      severity: critical  # from CVSS, not shown in the FortiGuard search list
+      msg: "web_server: MS.Exchange.Server.ProxyRequestHandler.Remote.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/49950
+    - cve: CVE-2021-34473
+      name: MS.Exchange.Server.Autodiscover.Remote.Code.Execution
+      id: 50584
+      severity: critical  # from CVSS, not shown in the FortiGuard search list
+      msg: "web_server: MS.Exchange.Server.Autodiscover.Remote.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/50584
+    - cve: CVE-2019-19781
+      name: Citrix.Application.Delivery.Controller.VPNs.Path.Traversal
+      id: 48653
+      severity: critical  # from CVSS, not shown in the FortiGuard search list
+      msg: "web_server: Citrix.Application.Delivery.Controller.VPNs.Path.Traversal"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/48653
+    - cve: CVE-2023-4966
+      name: HTTP.Header.Overly.Long.Host.Field.Value
+      id: 27845
+      severity: high
+      msg: "web_server: HTTP.Header.Overly.Long.Host.Field.Value"
+      crscore: 30
+      craction: 8192
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/27845
+    - cve: CVE-2021-41773
+      name: Apache.HTTP.Server.cgi-bin.Path.Traversal
+      id: 50825
+      severity: high
+      msg: "web_server: Apache.HTTP.Server.cgi-bin.Path.Traversal"
+      crscore: 30
+      craction: 8192
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/50825
+    - cve: CVE-2022-22965
+      name: Spring.Framework.SerializationUtils.Insecure.Deserialization
+      id: 51352
+      severity: critical
+      msg: "web_server: Spring.Framework.SerializationUtils.Insecure.Deserialization"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/51352
+    - cve: CVE-2018-13379
+      name: FortiOS.SSL.VPN.Web.Portal.Pathname.Information.Disclosure
+      id: 48321
+      severity: high
+      msg: "web_server: FortiOS.SSL.VPN.Web.Portal.Pathname.Information.Disclosure"
+      crscore: 30
+      craction: 8192
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/48321
+    - cve: CVE-2019-11510
+      name: Pulse.Secure.SSL.VPN.HTML5.Information.Disclosure
+      id: 48342
+      severity: high
+      msg: "web_server: Pulse.Secure.SSL.VPN.HTML5.Information.Disclosure"
+      crscore: 30
+      craction: 8192
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/48342
+    - cve: CVE-2020-1472
+      name: MS.Windows.Server.Netlogon.Privilege.Elevation
+      id: 49499
+      severity: critical
+      msg: "applications3: MS.Windows.Server.Netlogon.Privilege.Elevation"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/49499
+    - cve: CVE-2022-1388
+      name: F5.BIG-IP.iControl.REST.Authentication.Bypass
+      id: 51543
+      severity: critical
+      msg: "web_server: F5.BIG-IP.iControl.REST.Authentication.Bypass"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/51543
+    - cve: CVE-2022-26134
+      name: HTTP.URI.Java.Expression.Language.Code.Injection
+      id: 51648
+      severity: critical
+      msg: "web_server: HTTP.URI.Java.Expression.Language.Code.Injection"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/51648
+    - cve: CVE-2023-34362
+      name: Progress.MOVEit.Transfer.Unrestricted.File.Upload
+      id: 53240
+      severity: critical
+      msg: "web_server: Progress.MOVEit.Transfer.Unrestricted.File.Upload"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/53240
+    - cve: CVE-2017-9841
+      name: PHPUnit.Eval-stdin.PHP.Remote.Code.Execution
+      id: 45765
+      severity: critical
+      msg: "web_server: PHPUnit.Eval-stdin.PHP.Remote.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/45765
+    - cve: CVE-2018-7600
+      name: Drupal.Core.Form.Rendering.Component.Remote.Code.Execution
+      id: 45752
+      severity: critical
+      msg: "web_server: Drupal.Core.Form.Rendering.Component.Remote.Code.Execution"
+      crscore: 50
+      craction: 4096
+      verified: true
+      source: https://www.fortiguard.com/encyclopedia/ips/45752
   policies:
     - {policyid: 12, poluuid: "5b2f7c1e-8d3a-51ef-9c4b-0a1b2c3d4e5f", profile: dmz-server-protect, verified: true, source: "synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log"}
     - {policyid: 11, poluuid: "07689140-fad1-4833-93ff-a5fcfbdc3041", profile: Profile1, verified: true, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log"}

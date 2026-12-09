@@ -97,15 +97,22 @@ def test_same_events_as_the_xml_representation_with_the_same_seed():
 
 def test_system_values_keep_the_windows_formats():
     system = _first("logon_interactive")["system"]
-    assert system["eventID"] == "4624" and system["version"] == "1" and system["level"] == "4"
+    assert system["eventID"] == "4624" and system["version"] == "1" and system["level"] == "0"
     assert system["providerGuid"] == "{54849625-5478-4994-A5BA-3E3B0328C30D}"
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z", system["systemTime"])
     assert system["keywords"] == "0x8020000000000000" and system["channel"] == "Security"
 
 
-def test_severity_value_follows_the_audit_keyword_bits_then_the_level():
-    assert wec.severity_value("0x8020000000000000", "4") == "AUDIT_SUCCESS"
-    assert wec.severity_value("0x8010000000000000", "4") == "AUDIT_FAILURE"
+def test_severity_value_follows_the_wazuh_decoder():
+    assert wec.severity_value("0x8020000000000000", "0") == "AUDIT_SUCCESS"
+    assert wec.severity_value("0x8010000000000000", "0") == "AUDIT_FAILURE"
+    assert wec.severity_value("0x8000000000000000", "0") == "UNKNOWN"  # level 0, no audit bit
+    # the audit bits count only at level 0
+    assert wec.severity_value("0x8020000000000000", "4") == "INFORMATION"
+    assert wec.severity_value("0x8010000000000000", "2") == "ERROR"
+    assert wec.severity_value("0x8000000000000000", "1") == "CRITICAL"
+    assert wec.severity_value("0x8000000000000000", "5") == "VERBOSE"
+    assert wec.severity_value("0x8000000000000000", "9") == "UNKNOWN"
     assert wec.severity_value("0x8000000000000000", "4") == "INFORMATION"
     assert wec.severity_value("0x8000000000000000", "2") == "ERROR"
     assert wec.severity_value("0x8000000000000000", "3") == "WARNING"
@@ -326,6 +333,40 @@ USER, PASSWORD = "svc-synthlog-1a2b", "pw-distinct-9f8e7d"
 
 # Rule definitions as GET /rules returns them (shape only; IDs and conditions as on Wazuh 4.9).
 DEFINITIONS = {
+    "60000": {
+        "level": 0,
+        "description": "Windows base",
+        "details": {
+            "decoded_as": "windows_eventchannel",
+            "win.system.providerName": {"pattern": r"\.+"},
+        },
+    },
+    "60001": {
+        "level": 0,
+        "description": "Windows Security channel",
+        "details": {"if_sid": "60000", "win.system.channel": {"pattern": "^Security$"}},
+    },
+    "60103": {
+        "level": 0,
+        "description": "Windows audit success",
+        "details": {
+            "if_sid": "60001",
+            "win.system.severityValue": {"pattern": "^AUDIT_SUCCESS$|^success$"},
+        },
+    },
+    "60104": {
+        "level": 0,
+        "description": "Windows audit failure",
+        "details": {
+            "if_sid": "60001",
+            "win.system.severityValue": {"pattern": "^AUDIT_FAILURE$|^failure$"},
+        },
+    },
+    "60105": {
+        "level": 5,
+        "description": "Windows logon failure",
+        "details": {"if_sid": "60104", "win.system.eventID": {"pattern": "^529$|^4625$"}},
+    },
     "60106": {
         "level": 3,
         "description": "Windows Logon Success",
@@ -422,7 +463,16 @@ def test_wazuh_check_decodes_lines_and_checks_rules_against_their_definitions(ap
         "4672": ("67028", True),
         "4720": ("60109", True),
     }
-    assert api.rule_queries == ["60106,60109,60122,67028"]
+    assert api.rule_queries == [
+        "60106,60109,60122,67028",  # the expected rules
+        "60103,60105",  # their if_sid parents, one batch
+        "60001,60104",
+        "60000",
+    ]
+    chains = {c["key"]: c["chain"] for c in wz["rule_checks"]}
+    assert chains["4624"] == ["60103", "60001", "60000"]
+    assert chains["4625"] == ["60105", "60104", "60001", "60000"]
+    assert "60000 decoded_as" in wz["rule_checks"][0]["unchecked"]
 
 
 def test_text_output_lists_the_rule_definition_checks(api):
@@ -430,6 +480,10 @@ def test_text_output_lists_the_rule_definition_checks(api):
     assert result.exit_code == 0, result.stdout + result.stderr
     assert "not fired by /logtest" in result.stdout
     assert "4672 -> 67028 level 3: ok" in result.stdout
+    assert "4624 -> 60106 level 3: ok (Windows Logon Success) via 60103 < 60001 < 60000" in (
+        result.stdout
+    )
+    assert "not checked: 60000 decoded_as" in result.stdout
 
 
 def test_rule_missing_on_the_manager_fails(api):
@@ -484,6 +538,110 @@ def test_wazuh_check_fails_when_the_decoder_is_not_json(api):
     result = _validate()
     assert result.exit_code == 1
     assert "expected decoder json" in result.stdout
+
+
+def _rule_problems(api, key):
+    result = _validate()
+    wz = json.loads(result.stdout)["data"]["wazuh"]
+    return result, {c["key"]: c for c in wz["rule_checks"]}[key]
+
+
+def test_ancestor_field_that_fails_names_the_ancestor_and_the_field(api, monkeypatch):
+    # a Security event with Level 4: Wazuh would call it INFORMATION and rule 60103 would not fire
+    real = api.__call__
+
+    def informational(request):
+        response = real(request)
+        if request.method == "PUT":
+            body = response.json()
+            body["data"]["output"]["data"]["win"]["system"]["severityValue"] = "INFORMATION"
+            return httpx.Response(200, json=body)
+        return response
+
+    monkeypatch.setattr(wazuh, "TRANSPORT", httpx.MockTransport(informational))
+    result, check = _rule_problems(api, "4624")
+    assert result.exit_code == 1 and not check["ok"] and check["chain"] == []
+    assert check["problem"] == (
+        "60103: win.system.severityValue 'INFORMATION' !~ ^AUDIT_SUCCESS$|^success$"
+    )
+    shown = runner.invoke(app, ["profile", "validate", str(FILE), "--wazuh", URL])
+    text = shown.stdout + shown.stderr
+    assert (
+        "4624 -> 60106 level 3: FAIL (Windows Logon Success); 60103: win.system.severityValue "
+        "'INFORMATION' !~ ^AUDIT_SUCCESS$|^success$"
+    ) in text
+
+
+def test_missing_parent_rule_fails_the_rule(api):
+    del api.definitions["60001"]
+    result, check = _rule_problems(api, "4720")
+    assert result.exit_code == 1 and not check["ok"]
+    assert check["problem"].startswith("60001: parent rule (if_sid of 60103) not found")
+
+
+def test_if_sid_cycle_is_stopped(api):
+    api.definitions["60000"]["details"]["if_sid"] = "60103"
+    result, check = _rule_problems(api, "4720")
+    assert result.exit_code == 1 and not check["ok"]
+    assert "if_sid cycle (60109 < 60103 < 60001 < 60000 < 60103)" in check["problem"]
+
+
+def test_any_one_of_several_if_sid_parents_is_enough(api):
+    api.definitions["60109"]["details"]["if_sid"] = "60104, 60103"  # failure parent fails
+    result, check = _rule_problems(api, "4720")
+    assert result.exit_code == 0 and check["ok"]
+    assert check["chain"] == ["60103", "60001", "60000"]
+    api.definitions["60109"]["details"]["if_sid"] = "60104,60105"
+    result, check = _rule_problems(api, "4720")
+    assert result.exit_code == 1
+    assert "60104: win.system.severityValue 'AUDIT_SUCCESS' !~" in check["problem"]
+    assert "60105: win.system.eventID '4720' !~ ^529$|^4625$" in check["problem"]
+
+
+def test_decoded_as_and_other_non_field_conditions_are_not_checked_and_are_listed(api):
+    api.definitions["60000"]["details"]["decoded_as"] = "something_else"
+    api.definitions["60001"]["details"]["if_group"] = "x"
+    result, check = _rule_problems(api, "4720")
+    assert result.exit_code == 0 and check["ok"]
+    assert check["unchecked"] == ["60001 if_group", "60000 decoded_as"]
+
+
+def test_sysmon_like_chain_with_a_base_rule_passes(api):
+    from synthlog.models.validation import WazuhResult
+    from synthlog.services.validate import _check_definitions, _Sent
+    from synthlog.validate.targets.wazuh import LogtestResult
+
+    api.definitions.update(
+        {
+            "61600": {
+                "level": 0,
+                "details": {
+                    "if_sid": "60000",
+                    "win.system.channel": {"pattern": "^Microsoft-Windows-Sysmon/Operational$"},
+                },
+            },
+            "61603": {
+                "level": 3,
+                "description": "Sysmon - Event 1",
+                "details": {"if_sid": "61600", "win.system.eventID": {"pattern": "^1$"}},
+            },
+        }
+    )
+    data = {
+        "win": {
+            "system": {
+                "providerName": "Microsoft-Windows-Sysmon",
+                "channel": "Microsoft-Windows-Sysmon/Operational",
+                "eventID": "1",
+            }
+        }
+    }
+    sent = [_Sent("process_create", "1", LogtestResult(decoder="json", data=data))]
+    client = wazuh.WazuhClient(URL, USER, PASSWORD)
+    result = WazuhResult(url=URL)
+    _check_definitions(client, {"1": "61603"}, sent, result)
+    check = result.rule_checks[0]
+    assert check.ok and check.chain == ["61600", "60000"]
 
 
 def test_os_regex_translation():

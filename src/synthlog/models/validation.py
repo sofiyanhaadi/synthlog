@@ -48,6 +48,8 @@ class RuleCheck(BaseModel):
     level: int | None = None
     description: str | None = None
     problem: str | None = None
+    chain: list[str] = Field(default_factory=list)  # if_sid parents followed, nearest first
+    unchecked: list[str] = Field(default_factory=list)  # "<rule> <condition>" not checked
 
 
 class WazuhResult(BaseModel):
@@ -68,6 +70,13 @@ class WazuhResult(BaseModel):
     lines: list[WazuhLine] = Field(default_factory=list)
 
 
+class SyntheticPool(BaseModel):
+    """Agent-invented (`synthetic: true`) entries of one pool."""
+
+    pool: str
+    entries: list[str]  # cve, name or id of each entry
+
+
 class ValidateResult(BaseModel):
     profile: str
     path: str
@@ -77,5 +86,6 @@ class ValidateResult(BaseModel):
     passed: bool
     issues: list[ShapeIssue] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    synthetic: list[SyntheticPool] = Field(default_factory=list)  # synthetic pool entries
     marked: bool = False  # --mark rewrote status: draft to validated
     wazuh: WazuhResult | None = None  # only with --wazuh

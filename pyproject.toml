@@ -32,5 +32,8 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m \"not wazuh\""
-markers = ["wazuh: needs a live Wazuh manager (SYNTHLOG_WAZUH_URL and API credentials)"]
+addopts = "-m \"not wazuh and not perf\""
+markers = [
+    "wazuh: needs a live Wazuh manager (SYNTHLOG_WAZUH_URL and API credentials)",
+    "perf: slow throughput and real-clock pacing checks; run by hand with -m perf",
+]

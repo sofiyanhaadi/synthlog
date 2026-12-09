@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Protocol
 
 from synthlog.errors import InputError, ValidationFailed
-from synthlog.models.validation import ShapeIssue, ValidateResult
+from synthlog.models.validation import ShapeIssue, SyntheticPool, ValidateResult
 from synthlog.pipeline.fire import render_lines
-from synthlog.profiles.schema import Format, Profile
+from synthlog.profiles.schema import Format, Profile, synthetic_entries
 from synthlog.render.formats.wazuh_eventchannel import key_of
 from synthlog.validate.parsers.xml import pair_key
 from synthlog.validate.references import (
@@ -329,7 +329,20 @@ def _check_csv_line(rendered: ParsedLine, models: _CsvModels, issues: _Issues) -
         )
         return
     for pair in rendered.pairs:
-        _check_value(pair.key, pair.value, pair.quoted, model, issues)
+        quoted = pair.quoted
+        if quoted and _csv_must_quote(pair.value):
+            # CSV quotes a value that holds a comma, a quote, a line break or edge spaces no
+            # matter how the column is usually written, so quoting alone is not a shape change
+            # here: compare as the column's usual quoting.
+            label = classify(pair.value)
+            if not model.accepts(pair.key, (label, True)):
+                quoted = False
+        _check_value(pair.key, pair.value, quoted, model, issues)
+
+
+def _csv_must_quote(value: str) -> bool:
+    """True when CSV has to quote `value` (comma, quote, line break, or edge whitespace)."""
+    return any(c in value for c in ',"\r\n') or value != value.strip()
 
 
 def _check_utc(rendered: ParsedLine, issues: _Issues) -> None:
@@ -356,6 +369,19 @@ def resolve_format(profile: Profile, representation: str | None) -> tuple[str, F
     return rep, next(f for f in profile.representations if f.name == rep)
 
 
+_SHOWN_ENTRIES = 5
+
+
+def _synthetic_warning(found: SyntheticPool) -> str:
+    n = len(found.entries)
+    shown = ", ".join(found.entries[:_SHOWN_ENTRIES]) + (", ..." if n > _SHOWN_ENTRIES else "")
+    noun = "entry" if n == 1 else "entries"
+    return (
+        f"{n} synthetic {noun} in pool {found.pool} ({shown}): SIEM rules that match the real "
+        "vendor signature will not fire on them"
+    )
+
+
 def check_shape(
     profile: Profile,
     path: str,
@@ -363,8 +389,11 @@ def check_shape(
     *,
     representation: str | None = None,
     events: int = DEFAULT_EVENTS,
+    edge_rate: float = 0.0,
 ) -> ValidateResult:
     """Render `events` lines and compare them with the profile's selected sample lines.
+
+    `edge_rate` is the share of rendered events that carry an edge-case value.
 
     Raises ValidationFailed (with the full result as `data`) when the check does not pass.
     """
@@ -378,7 +407,13 @@ def check_shape(
     if not reference.lines:
         _fail_no_lines(profile, path, rep, events, reference)
     lines = render_lines(
-        profile, seed=SEED, start=START, interval=1.0, count=events, representation=rep
+        profile,
+        seed=SEED,
+        start=START,
+        interval=1.0,
+        count=events,
+        representation=rep,
+        edge_rate=edge_rate,
     )
     names = column_names(profile)
     windows = body.type == "xml" or (body.type == "json" and body.style == "wazuh_eventchannel")
@@ -420,6 +455,9 @@ def check_shape(
             if body.type == "json":
                 _check_utc(rendered, issues)
     found = issues.all()
+    synthetic = [
+        SyntheticPool(pool=k, entries=v) for k, v in synthetic_entries(profile.pools).items()
+    ]
     result = ValidateResult(
         profile=profile.id,
         path=path,
@@ -428,7 +466,8 @@ def check_shape(
         events=events,
         passed=not found,
         issues=found,
-        warnings=reference.warnings,
+        warnings=[*reference.warnings, *(_synthetic_warning(s) for s in synthetic)],
+        synthetic=synthetic,
     )
     if found:
         first = found[0]

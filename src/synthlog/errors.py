@@ -35,3 +35,9 @@ class SendError(SynthlogError):
     """Delivering events to a sink failed."""
 
     exit_code = 3
+
+
+class RunInterrupted(SynthlogError):
+    """The user stopped a run with Ctrl+C. The sink was flushed and `run.json` written."""
+
+    exit_code = 130

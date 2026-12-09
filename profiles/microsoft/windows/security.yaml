@@ -18,7 +18,10 @@
 # come with version 2, Windows 10 and Server 2016).
 #
 # Not from a sample (documented Windows values): Task 12546 and Keywords 0x8010000000000000
-# (audit failure) of 4625; Level 4 follows the bundled events. The order of the EventData items
+# (audit failure) of 4625. Level is 0 (LogAlways): Security audit events always carry Level 0
+# and Winlogbeat only displays it as "information" (the bundled events show Level 4 there). Wazuh's
+# decoder derives severityValue AUDIT_SUCCESS/AUDIT_FAILURE from Keywords only when Level is 0,
+# and its Security rules (60103, 60104 and below) need that value. The order of the EventData items
 # of 4624 and 4625 is the documented one: the Elastic files list `winlog.event_data` in no
 # fixed order, so the shape check compares only the names for those two.
 # Newlines inside values (the 4672 privilege list) are written as `&#xA;`, so an event stays on
@@ -28,7 +31,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: security
 version_ref: Windows Server 2012 R2 Security audit schema (4624 v1; 4625, 4648, 4672, 4720 v0)
-revision: 2
+revision: 3
 status: approved
 description: Windows Security audit events as XML, one per line, from an EXAMPLECORP endpoint (logon, failed logon, explicit credentials, special privileges, user created).
 provenance:
@@ -38,7 +41,7 @@ provenance:
     - synthlog:samples/windows/security/4672-special-privileges.json
     - synthlog:samples/windows/security/4720-user-created.json
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: b93224fffe40da95f87ba10a690af731ddc590ed5e057c9123d3281f8c92c59c}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-09, sha256: 1c25a31c9595b163d6100774644b1b6cec63fd17bb8745053a2a166b1beacc72}
 format:
   name: xml
   envelope: {type: none}
@@ -60,7 +63,7 @@ fields:
   - {name: System.Provider.Guid, const: "{54849625-5478-4994-A5BA-3E3B0328C30D}"}
   - {name: System.EventID, type: int, const: 4624}
   - {name: System.Version, type: int, const: 1}
-  - {name: System.Level, type: int, const: 4}
+  - {name: System.Level, type: int, const: 0}
   - {name: System.Task, type: int, const: 12544}
   - {name: System.Opcode, type: int, const: 0}
   - {name: System.Keywords, const: "0x8020000000000000"}
@@ -260,7 +263,8 @@ validation:
     # agent's {"Message","Event"} wire form all decode as plain json). So the check is:
     # /logtest decodes the wazuh_eventchannel line as json with the fields below, and each
     # expected rule is read from GET /rules and its field conditions are tested against those
-    # decoded fields (its if_sid parents are not followed).
+    # decoded fields, then its if_sid parents up to the root rule are checked the same way
+    # (decoded_as and non-field conditions are skipped).
     representation: wazuh_eventchannel
     decoder: json
     fields: [win.system.providerName, win.system.channel, win.system.eventID,

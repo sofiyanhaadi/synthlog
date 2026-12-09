@@ -11,6 +11,7 @@ from __future__ import annotations
 import random
 import re
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
 from pydantic import BaseModel
@@ -51,13 +52,16 @@ def _serial(slug: str, rng: random.Random) -> str:
     return f"{slug.upper()}{rng.getrandbits(48):012X}"
 
 
-def lab_device(profile: Profile, rng: random.Random) -> Device:
-    """The lab device for a profile's family, e.g. fgt-lab-01 (FortiGate), cp-gw-01."""
+def lab_device(profile: Profile, rng: random.Random, name: str | None = None) -> Device:
+    """The lab device for a profile's family, e.g. fgt-lab-01 (FortiGate), cp-gw-01.
+
+    `name` (a stream's `device`) replaces the generated id and hostname.
+    """
     slug = _slug(profile.product)
     role = _ROLES.get(slug, "lab")
     device = Device(
-        id=f"{slug}-{role}-01",
-        hostname=f"{slug.upper()}-{role.upper()}-01",
+        id=name or f"{slug}-{role}-01",
+        hostname=name or f"{slug.upper()}-{role.upper()}-01",
         serial=_serial(slug, rng),
         source_ip=f"192.0.2.{rng.randint(1, 254)}",
     )
@@ -68,6 +72,15 @@ def lab_device(profile: Profile, rng: random.Random) -> Device:
         device.procid = rng.randint(1000, 32000)
     if slug == "v1":
         device.tenant_id = str(rng.randint(10000, 99999))
+    return device
+
+
+def override_source_ip(device: Device, source_ips: Mapping[str, str] | None) -> Device:
+    """Set the device's `source_ip` from a map keyed by lower-cased id or hostname, if listed."""
+    if source_ips:
+        ip = source_ips.get(device.id.lower()) or source_ips.get(device.hostname.lower())
+        if ip:
+            device.source_ip = ip
     return device
 
 

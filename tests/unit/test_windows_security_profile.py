@@ -58,9 +58,13 @@ def _original(name: str) -> dict:
 
 def test_profile_loads_and_references_are_consistent():
     profile = _load()
-    assert profile.id == "microsoft.windows.security" and profile.revision == 2
+    assert profile.id == "microsoft.windows.security" and profile.revision == 3
     assert not check_references(profile)
     assert profile.status in {"draft", "validated", "approved"}
+    assert (profile.provenance.reviewed_by is None) == (profile.status != "approved")
+    level = next(f for f in profile.fields if f.name == "System.Level")
+    assert level.const == 0  # Security audit events are Level 0 (LogAlways)
+    assert not any("System.Level" in (e.set or {}) for e in profile.event_types)
     assert profile.version_ref and "2012 R2" in profile.version_ref
     assert (profile.format.envelope.type, profile.format.body.type) == ("none", "xml")
     assert profile.representation_names == ["xml", "wazuh_eventchannel"]

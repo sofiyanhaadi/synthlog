@@ -149,8 +149,8 @@ def _os_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(out))
 
 
-def _field_conditions(details: dict) -> list[tuple[str, re.Pattern[str], bool]]:
-    """`(field, regex, negate)` for each field condition of a rule definition."""
+def _field_conditions(details: dict) -> list[tuple[str, re.Pattern[str], bool, str]]:
+    """`(field, regex, negate, pattern)` for each field condition of a rule definition."""
     conditions = []
     for name, spec in details.items():
         if not isinstance(spec, dict) or "pattern" not in spec or "." not in name:
@@ -160,7 +160,7 @@ def _field_conditions(details: dict) -> list[tuple[str, re.Pattern[str], bool]]:
             regex = re.compile(pattern) if spec.get("type") == "pcre2" else _os_regex(pattern)
         except re.error:
             continue
-        conditions.append((name, regex, spec.get("negate") == "yes"))
+        conditions.append((name, regex, spec.get("negate") == "yes", pattern))
     return conditions
 
 
@@ -173,15 +173,121 @@ def _value(data: dict | None, path: str) -> str | None:
     return node if isinstance(node, str) else None
 
 
+MAX_CHAIN = 10  # deepest if_sid chain followed
+# details keys that are not conditions /logtest data could tell (or no condition at all)
+_NOT_CONDITIONS = {"if_sid", "noalert", "options", "maxsize", "ignore", "mitre"}
+
+
+def _parents(definition: dict) -> list[str]:
+    """The `if_sid` parent rule IDs of a rule definition (comma or space separated)."""
+    raw = (definition.get("details") or {}).get("if_sid")
+    return [p for p in re.split(r"[,\s]+", str(raw)) if p] if raw is not None else []
+
+
+def _unchecked(definition: dict) -> list[str]:
+    """Conditions of a rule that are not tested: decoded_as, if_group, frequency, match, ..."""
+    details = definition.get("details") or {}
+    fields = {name for name, *_ in _field_conditions(details)}
+    return sorted(k for k in details if k not in fields and k not in _NOT_CONDITIONS)
+
+
+def _fetch_ancestors(
+    client: WazuhClient, definitions: dict[str, dict], asked: set[str], roots: list[str]
+) -> None:
+    """Fetch the `if_sid` parents of `roots` and of their parents, a batch per level."""
+    level = roots
+    for _ in range(MAX_CHAIN):
+        wanted = sorted(
+            {p for r in level if r in definitions for p in _parents(definitions[r])} - asked
+        )
+        if not wanted:
+            return
+        asked.update(wanted)
+        definitions.update(client.rules(wanted))
+        level = wanted
+
+
+def _condition_failures(
+    definition: dict, lines: list[_Sent], rule_id: str | None = None
+) -> list[str]:
+    """What fails among the field conditions of `definition` for the sent `lines`.
+
+    Own rule (no `rule_id`): `<field> '<value>' fails condition`. An ancestor (`rule_id` given):
+    `<id>: <field> '<value>' !~ <pattern>`.
+    """
+    failed = []
+    for name, regex, negate, pattern in _field_conditions(definition.get("details") or {}):
+        for s in lines:
+            value = _value(s.found.data, name)
+            hit = value is not None and regex.search(value) is not None
+            if hit != negate:
+                continue
+            shown = "missing" if value is None else repr(value[:60])
+            if rule_id is None:
+                failed.append(
+                    f"{name} {shown} {'matches' if negate else 'fails'} "
+                    f"{'negated ' if negate else ''}condition"
+                )
+            else:
+                failed.append(f"{rule_id}: {name} {shown} {'~' if negate else '!~'} {pattern}")
+            break
+    return failed
+
+
+def _walk(
+    rule_id: str,
+    definitions: dict[str, dict],
+    lines: list[_Sent],
+    path: tuple[str, ...],
+) -> tuple[list[str] | None, list[str], list[str]]:
+    """Check the ancestors of `rule_id`: `(chain, problems, unchecked)`.
+
+    `chain` lists the parents from the nearest to the root along the first branch that holds
+    (`[]` for a rule without `if_sid`), None when no branch holds; `problems` then say why each
+    branch failed (parents are OR). `unchecked` names the conditions skipped on that branch.
+    """
+    parents = _parents(definitions[rule_id])
+    if not parents:
+        return [], [], []
+    problems: list[str] = []
+    for parent in parents:
+        if parent in path:
+            problems.append(f"{parent}: if_sid cycle ({' < '.join((*path, parent))})")
+            continue
+        if len(path) >= MAX_CHAIN:
+            problems.append(f"{parent}: if_sid chain longer than {MAX_CHAIN}")
+            continue
+        definition = definitions.get(parent)
+        if definition is None:
+            problems.append(f"{parent}: parent rule (if_sid of {rule_id}) not found on the manager")
+            continue
+        failed = _condition_failures(definition, lines, parent)
+        if failed:
+            problems.extend(failed)
+            continue
+        chain, deeper, skipped = _walk(parent, definitions, lines, (*path, parent))
+        if chain is None:
+            problems.extend(deeper)
+            continue
+        notes = [f"{parent} {k}" for k in _unchecked(definition)]
+        return [parent, *chain], [], notes + skipped
+    return None, problems, []
+
+
 def _check_definitions(
     client: WazuhClient, rules: dict[str, str], sent: list[_Sent], result: WazuhResult
 ) -> None:
     """Check each expected rule against its definition and the fields Wazuh decoded.
 
-    A rule passes when the manager has it and every field condition it states holds for every
-    sent line of its event type or event ID (its `if_sid` parents are not followed).
+    A rule passes when the manager has it, every field condition it states holds for every sent
+    line of its event type or event ID, and one of its `if_sid` parents passes the same way up
+    to the root (parents are OR). `decoded_as`, `if_group`, `if_matched_sid`, frequency and other
+    conditions /logtest data cannot tell are not checked; they are listed in `notes`.
     """
-    definitions = client.rules(sorted(set(rules.values())))
+    ids = sorted(set(rules.values()))
+    definitions = client.rules(ids)
+    asked = set(ids)
+    _fetch_ancestors(client, definitions, asked, ids)
     for key, rule_id in rules.items():
         check = RuleCheck(key=key, rule_id=rule_id, ok=False)
         result.rule_checks.append(check)
@@ -195,23 +301,17 @@ def _check_definitions(
         if not lines:
             check.problem = "no sent line has this event type or event ID"
             continue
-        conditions = _field_conditions(definition.get("details") or {})
-        failed = []
-        for name, regex, negate in conditions:
-            for s in lines:
-                value = _value(s.found.data, name)
-                hit = value is not None and regex.search(value) is not None
-                if hit == negate:
-                    shown = "missing" if value is None else repr(value[:60])
-                    failed.append(
-                        f"{name} {shown} {'matches' if negate else 'fails'} "
-                        f"{'negated ' if negate else ''}condition"
-                    )
-                    break
+        failed = _condition_failures(definition, lines)
         if failed:
             check.problem = "; ".join(failed)
-        else:
-            check.ok = True
+            continue
+        chain, problems, skipped = _walk(rule_id, definitions, lines, (rule_id,))
+        if chain is None:
+            check.problem = "; ".join(problems)
+            continue
+        check.ok = True
+        check.chain = chain
+        check.unchecked = [f"{rule_id} {k}" for k in _unchecked(definition)] + skipped
 
 
 def validate_wazuh(

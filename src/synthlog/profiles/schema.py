@@ -17,6 +17,7 @@ Context roots usable in `from` and `match`:
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
@@ -28,6 +29,7 @@ PROFILE_ID_RE = re.compile(r"^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+$")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 SAMPLE_REF_RE = re.compile(r"^(elastic-integrations@[0-9a-f]{7,40}:\S+|synthlog:samples/\S+)$")
 TEMPLATE_REF_RE = re.compile(r"\{([^{}]+)\}")
+ACTIVITY_PREFIX = "activity."  # `{activity.dst.ip}` in a template, unless a field has that name
 
 ActivityType = Literal[
     "net.connection",
@@ -111,7 +113,10 @@ class ValueSpec(_Strict):
         None, description="Translate the value through this table."
     )
     default: Scalar | None = Field(None, description="Used when the source yields nothing.")
-    fmt: str | None = Field(None, description="strftime format for time generators.")
+    fmt: str | None = Field(
+        None,
+        description="strftime format for time generators; `%L` is milliseconds (3 digits).",
+    )
 
     @field_validator("from_")
     @classmethod
@@ -375,13 +380,52 @@ class PoolItem(BaseModel):
     source: str | None = Field(
         None, description="Sample reference or vendor page URL the value came from."
     )
+    synthetic: bool = Field(
+        False,
+        description="True for an entry an agent invented because no real vendor value could be "
+        "found. Needs 'verified: false' and 'source: synthetic'; listed by `profile validate` "
+        "and counted in run.json, never marked in the log line.",
+    )
 
     @model_validator(mode="after")
     def _scalar_attrs(self) -> PoolItem:
         for key, value in (self.model_extra or {}).items():
             if not isinstance(value, str | int | float | bool):
                 raise ValueError(f"pool attribute '{key}' must be a scalar")
+        if self.synthetic:
+            if self.verified:
+                raise ValueError("a synthetic pool entry cannot be 'verified: true'")
+            if self.source != SYNTHETIC_SOURCE:
+                raise ValueError("a synthetic pool entry needs 'source: synthetic'")
+        elif self.source == SYNTHETIC_SOURCE:
+            raise ValueError("'source: synthetic' needs 'synthetic: true'")
         return self
+
+    @property
+    def label(self) -> str:
+        return pool_item_label(self.model_extra or {})
+
+
+SYNTHETIC_SOURCE = "synthetic"
+_LABEL_KEYS = ("cve", "name", "id")
+_NOT_ATTRS = frozenset({"verified", "weight", "source", "synthetic"})
+
+
+def synthetic_entries(pools: Mapping[str, list[PoolItem]]) -> dict[str, list[str]]:
+    """Labels of the synthetic items per pool (pools without any are left out)."""
+    found = {k: [i.label for i in items if i.synthetic] for k, items in pools.items()}
+    return {k: labels for k, labels in found.items() if labels}
+
+
+def pool_item_label(attrs: Mapping[str, Any]) -> str:
+    """A short name for a pool item: its cve, name or id, else its first attribute."""
+    for key in _LABEL_KEYS:
+        if attrs.get(key) not in (None, ""):
+            return str(attrs[key])
+    for key, value in attrs.items():
+        if key not in _NOT_ATTRS and value not in (None, ""):
+            return str(value)
+    return "(unnamed)"
 
 
 class EdgeCase(_Strict):
@@ -571,7 +615,7 @@ def _spec_refs(
             if root == "event" and name not in fields:
                 issues.append(ReferenceIssue(path=path, message=f"'{ref}' refers to unknown field"))
         for name in TEMPLATE_REF_RE.findall(part.template or ""):
-            if name not in fields:
+            if name not in fields and not name.startswith(ACTIVITY_PREFIX):
                 issues.append(
                     ReferenceIssue(path=f"{path}.template", message=f"unknown field '{{{name}}}'")
                 )

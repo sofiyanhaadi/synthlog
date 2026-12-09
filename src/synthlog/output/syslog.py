@@ -9,6 +9,7 @@ building or parsing a sink never touches the network.
 from __future__ import annotations
 
 import socket
+from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlsplit
 
@@ -74,56 +75,74 @@ def parse_syslog_uri(spec: str) -> SyslogTarget:
 
 class SyslogSink:
     type = "syslog"
+    supports_bind = True
 
     def __init__(self, target: SyslogTarget) -> None:
         self.destination = target
         self.target = target.uri
         self.outputs: list[str] = []
         self.sent = 0  # messages handed to the network without error
-        self._sock: socket.socket | None = None
-        self._addr: tuple | None = None
+        self._binds: dict[str, str] = {}  # device id -> local address to send from
+        self._conns: dict[str, tuple[socket.socket, tuple | None]] = {}  # by source ip, "" = any
 
-    def _open(self) -> socket.socket:
+    def configure(self, hosts: Mapping[str, str], bind: Mapping[str, str] | None) -> None:
+        """`bind` (device id to local address): send each device from its own address."""
+        self._binds = dict(bind or {})
+
+    def _open(self, source_ip: str | None) -> tuple[socket.socket, tuple | None]:
         t = self.destination
         kind = socket.SOCK_DGRAM if t.proto == "udp" else socket.SOCK_STREAM
         try:
             infos = socket.getaddrinfo(t.host, t.port, type=kind)
         except OSError as exc:
             raise SendError(f"cannot resolve {t.host}: {exc}") from exc
+        family_of_source = None
+        if source_ip is not None:
+            family_of_source = socket.AF_INET6 if ":" in source_ip else socket.AF_INET
         last: OSError | None = None
         for family, socktype, proto, _, addr in infos:
+            if family_of_source is not None and family != family_of_source:
+                continue
             sock = socket.socket(family, socktype, proto)
             try:
+                if source_ip is not None:
+                    sock.bind((source_ip, 0))
                 if t.proto == "tcp":
                     sock.settimeout(CONNECT_TIMEOUT)
                     sock.connect(addr)
                     sock.settimeout(SEND_TIMEOUT)
-                else:
-                    self._addr = addr
+                    return sock, None
             except OSError as exc:
                 sock.close()
                 last = exc
                 continue
-            return sock
-        raise SendError(f"cannot connect to {self.target}: {last}") from last
+            return sock, addr
+        origin = f" from {source_ip}" if source_ip else ""
+        raise SendError(f"cannot connect to {self.target}{origin}: {last}") from last
 
-    def write(self, device_id: str, line: str) -> None:
+    def write(self, device_id: str, line: str, profile_id: str = "") -> None:
         payload = line.encode("utf-8")
         t = self.destination
-        if self._sock is None:
-            self._sock = self._open()
+        key = self._binds.get(device_id, "")
+        conn = self._conns.get(key)
+        if conn is None:
+            conn = self._conns[key] = self._open(key or None)
+        sock, addr = conn
         try:
             if t.proto == "udp":
-                self._sock.sendto(payload, self._addr)
+                sock.sendto(payload, addr)
             elif t.framing == "octet":
-                self._sock.sendall(str(len(payload)).encode("ascii") + b" " + payload)
+                sock.sendall(str(len(payload)).encode("ascii") + b" " + payload)
             else:
-                self._sock.sendall(payload + b"\n")
+                sock.sendall(payload + b"\n")
         except OSError as exc:
             raise SendError(f"send to {self.target} failed after {self.sent}: {exc}") from exc
         self.sent += 1
 
+    def flush(self) -> None:
+        """Nothing is buffered."""
+
     def close(self) -> None:
-        if self._sock is not None:
-            self._sock.close()
-            self._sock = None
+        for sock, _ in self._conns.values():
+            sock.close()
+        self._conns.clear()

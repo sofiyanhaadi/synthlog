@@ -18,6 +18,7 @@ FOLDER = LIBRARY / "fortinet" / "fortigate"
 BUNDLED_REF = "synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log"
 START = datetime(2026, 11, 30, 7, 0, tzinfo=UTC)
 IDS = ["fortinet.fortigate.utm_ips", "fortinet.fortigate.traffic"]
+VENDOR_DOCS = "https://www.fortiguard.com/encyclopedia/ips/"
 
 
 def _load(profile_id: str):
@@ -51,7 +52,9 @@ def test_provenance_and_pool_sources_are_shareable_refs(profile_id):
     for items in profile.pools.values():
         for item in items:
             if item.verified:
-                assert item.source in refs  # a verified value cites a sample the profile lists
+                # a verified value cites a sample the profile lists, or the vendor's own page
+                # (the IPS seed, checked on the FortiGuard Encyclopedia)
+                assert item.source in refs or item.source.startswith(VENDOR_DOCS)
     for case in profile.edge_cases:
         assert case.source == "generic" or SAMPLE_REF_RE.match(case.source)
 

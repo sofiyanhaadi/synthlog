@@ -1,0 +1,19 @@
+# The same mix as dc-firewalls, paced in wall-clock time: 500 events/s for 30 minutes (SPEC 4.3).
+# Fire it with:  synthlog -w examples/workspaces/examplecorp fire --stream dc-firewalls-realtime --out file:out
+# Try it short first:  ... fire --stream dc-firewalls-realtime --duration 30s --out file:out
+# Events carry the send time. Ctrl+C stops cleanly and still writes run.json.
+id: dc-firewalls-realtime
+description: dc-firewalls at a steady 500 events/s for 30 minutes
+environment: lab-default
+sources:
+  - {profile: fortinet.fortigate.traffic, device: fgt-dc-01, weight: 40}
+  - {profile: fortinet.fortigate.utm_ips, device: fgt-dc-01, weight: 5}
+  - {profile: panw.panos.traffic, device: pa-dc, weight: 30}
+  - {profile: panw.panos.threat, device: pa-dc, weight: 5}
+  - {profile: checkpoint.firewall.firewall, device: cp-dc-gw, weight: 15}
+  - {profile: checkpoint.firewall.ips, device: cp-dc-gw, weight: 5}
+rate: 500/s
+pattern: steady                   # steady | burst | diurnal
+duration: 30m
+edge_cases: 2%
+seed: 7

@@ -45,8 +45,14 @@ def _quoted_cell(text: str, start: int, body: CsvBody) -> tuple[str, int]:
     raise CsvParseError("unterminated quoted value", start)
 
 
-def parse_csv(text: str, body: CsvBody) -> list[CsvCell]:
-    """Split `text` (envelope already removed) into cells, honouring quotes and escapes."""
+def parse_csv(
+    text: str, body: CsvBody, spans: list[tuple[int, int]] | None = None
+) -> list[CsvCell]:
+    """Split `text` (envelope already removed) into cells, honouring quotes and escapes.
+
+    With a `spans` list, the (start, end) of every cell in `text` is appended to it, one per
+    cell and without the quotes: what a caller needs to replace a value in place.
+    """
     sep, quote = body.sep, body.quote_char
     if not sep:
         raise CsvParseError("sep must not be empty", 0)
@@ -54,18 +60,25 @@ def parse_csv(text: str, body: CsvBody) -> list[CsvCell]:
     i = 0
     while True:
         if body.quote_mode != "never" and quote and text.startswith(quote, i):
+            opened = i
             value, i = _quoted_cell(text, i, body)
+            if spans is not None:
+                spans.append((opened + len(quote), i - len(quote)))
             if i < len(text) and not text.startswith(sep, i):
                 raise CsvParseError("expected separator after closing quote", i)
             cells.append(CsvCell(value, True))
         else:
             end = text.find(sep, i)
             end = len(text) if end < 0 else end
+            if spans is not None:
+                spans.append((i, end))
             cells.append(CsvCell(text[i:end], False))
             i = end
         if i >= len(text):
             return cells
         i += len(sep)  # a separator at the very end means one more, empty, cell
         if i >= len(text):
+            if spans is not None:
+                spans.append((len(text), len(text)))
             cells.append(CsvCell("", False))
             return cells

@@ -1,0 +1,15 @@
+# Data-center firewalls: a weighted mix of six approved profiles.
+# Fire it with:  synthlog -w examples/workspaces/examplecorp fire --stream dc-firewalls -n 1000
+# Backfill: the size comes from --count. For a paced run see dc-firewalls-realtime.yaml.
+id: dc-firewalls
+description: FortiGate, PAN-OS and Check Point traffic with IPS and threat logs
+environment: lab-default
+sources:
+  - {profile: fortinet.fortigate.traffic, device: fgt-dc-01, weight: 40}
+  - {profile: fortinet.fortigate.utm_ips, device: fgt-dc-01, weight: 5}
+  - {profile: panw.panos.traffic, device: pa-dc, weight: 30}
+  - {profile: panw.panos.threat, device: pa-dc, weight: 5}
+  - {profile: checkpoint.firewall.firewall, device: cp-dc-gw, weight: 15}
+  - {profile: checkpoint.firewall.ips, device: cp-dc-gw, weight: 5}
+edge_cases: 2%
+seed: 7

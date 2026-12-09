@@ -125,9 +125,13 @@ def _wazuh_lines(data: dict) -> list[str]:
             text = f"    {c['key']} -> {c['rule_id']}{level}: {mark}"
             if c.get("description"):
                 text += f" ({c['description']})"
+            if c.get("chain"):
+                text += " via " + " < ".join(c["chain"])
             if c.get("problem"):
                 text += f"; {c['problem']}"
             lines.append(text)
+            if c.get("unchecked"):
+                lines.append("      not checked: " + ", ".join(c["unchecked"]))
     return lines
 
 

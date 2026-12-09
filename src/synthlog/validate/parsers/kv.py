@@ -47,12 +47,18 @@ def _quoted_value(
     raise KvParseError("unterminated quoted value", start)
 
 
-def parse_kv(text: str, body: KvBody) -> list[KvPair]:
-    """Split `text` (envelope already removed) into pairs, honouring quotes and escapes."""
+def parse_kv(text: str, body: KvBody, spans: list[tuple[int, int]] | None = None) -> list[KvPair]:
+    """Split `text` (envelope already removed) into pairs, honouring quotes and escapes.
+
+    With a `spans` list, the (start, end) of every value in `text` is appended to it, one per
+    pair and without the quotes: what a caller needs to replace a value in place.
+    """
+    shift = 0
     if body.suffix:  # real devices leave trailing blanks after a closing bracket
         text = text.rstrip()
     if body.prefix and text.startswith(body.prefix):
         text = text[len(body.prefix) :]
+        shift = len(body.prefix)
     if body.suffix and text.endswith(body.suffix):
         text = text[: -len(body.suffix)]
     sep, assign, quote = body.pair_sep, body.assign, body.quote_char
@@ -75,7 +81,10 @@ def parse_kv(text: str, body: KvBody) -> list[KvPair]:
             raise KvParseError("invalid key", i)
         i = key_end + len(assign)
         if quote and text.startswith(quote, i):
+            opened = i
             value, i = _quoted_value(text, i, body, table)
+            if spans is not None:
+                spans.append((shift + opened + len(quote), shift + i - len(quote)))
             # a separator with nothing after it (`"a";]`) also ends the list
             if body.suffix and sep.rstrip() and text[i:] == sep.rstrip():
                 i = len(text)
@@ -85,5 +94,7 @@ def parse_kv(text: str, body: KvBody) -> list[KvPair]:
         else:
             end = text.find(sep, i)
             end = len(text) if end < 0 else end
+            if spans is not None:
+                spans.append((shift + i, shift + end))
             pairs.append(KvPair(key, text[i:end], False))
             i = end

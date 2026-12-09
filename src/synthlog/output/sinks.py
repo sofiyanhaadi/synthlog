@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import BinaryIO, Protocol
 
 from synthlog.errors import InputError
+from synthlog.output.http import HttpSink, parse_http_uri
 from synthlog.output.syslog import SyslogSink, parse_syslog_uri
 
 
@@ -15,7 +16,9 @@ class Sink(Protocol):
     target: str  # "-" or the absolute folder
     outputs: list[str]  # "-" or the files written
 
-    def write(self, device_id: str, line: str) -> None: ...
+    def write(self, device_id: str, line: str, profile_id: str = "") -> None: ...
+
+    def flush(self) -> None: ...
 
     def close(self) -> None: ...
 
@@ -28,13 +31,16 @@ class StdoutSink:
         self._stream = sys.stdout
         self.outputs = ["-"]
 
-    def write(self, device_id: str, line: str) -> None:
+    def write(self, device_id: str, line: str, profile_id: str = "") -> None:
         data = (line + "\n").encode("utf-8")
         buffer = getattr(self._stream, "buffer", None)
         if buffer is not None:  # bytes keep "\n" as is on Windows
             buffer.write(data)
         else:
             self._stream.write(line + "\n")
+
+    def flush(self) -> None:
+        self._stream.flush()
 
     def close(self) -> None:
         self._stream.flush()
@@ -49,7 +55,7 @@ class FileSink:
         self.outputs: list[str] = []
         self._files: dict[str, BinaryIO] = {}
 
-    def write(self, device_id: str, line: str) -> None:
+    def write(self, device_id: str, line: str, profile_id: str = "") -> None:
         handle = self._files.get(device_id)
         if handle is None:
             path = self.folder / f"{device_id}.log"
@@ -62,13 +68,16 @@ class FileSink:
             self.outputs.append(str(path))
         handle.write((line + "\n").encode("utf-8"))
 
+    def flush(self) -> None:
+        """Files are flushed when closed."""
+
     def close(self) -> None:
         for handle in self._files.values():
             handle.close()
 
 
 def open_sink(spec: str, workspace_dir: Path) -> Sink:
-    """Create a sink from `--out`: `-`, `file:<dir>` (relative dirs use the workspace) or syslog.
+    """Create a sink from `--out`: `-`, `file:<dir>` (relative to the workspace), syslog or http.
 
     Creating a sink never writes or connects; that happens on the first `write`.
     """
@@ -82,7 +91,9 @@ def open_sink(spec: str, workspace_dir: Path) -> Sink:
         return FileSink(folder)
     if scheme == "syslog":
         return SyslogSink(parse_syslog_uri(spec))
+    if scheme in ("http", "https"):
+        return HttpSink(parse_http_uri(spec))
     raise InputError(
-        f"unknown output '{spec}'; use '-', 'file:<dir>', 'syslog://host:port?proto=udp|tcp' "
-        "or '@name'"
+        f"unknown output '{spec}'; use '-', 'file:<dir>', 'syslog://host:port?proto=udp|tcp', "
+        "'http(s)://host:port/path' or '@name'"
     )

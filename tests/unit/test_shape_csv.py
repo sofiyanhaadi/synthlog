@@ -265,3 +265,10 @@ def test_scaffold_cli_writes_a_csv_draft(tmp_path, synthlog_home):
     assert data["fields"] == 7 and data["envelope"] == "rfc3164"
     profile = loader.load_file(Path(data["path"]))
     assert profile.version_ref == "Box 1.0" and profile.format.body.type == "csv"
+
+
+def test_csv_quoting_forced_by_the_value_is_not_a_shape_change():
+    from synthlog.validate.shape import _csv_must_quote
+
+    assert _csv_must_quote("a,b") and _csv_must_quote('say "hi"') and _csv_must_quote(" x")
+    assert not _csv_must_quote("plain value") and not _csv_must_quote("")
