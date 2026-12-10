@@ -31,7 +31,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: security
 version_ref: Windows Server 2012 R2 Security audit schema (4624 v1; 4625, 4648, 4672, 4720 v0)
-revision: 3
+revision: 5
 status: approved
 description: Windows Security audit events as XML, one per line, from an EXAMPLECORP endpoint (logon, failed logon, explicit credentials, special privileges, user created).
 provenance:
@@ -41,7 +41,7 @@ provenance:
     - synthlog:samples/windows/security/4672-special-privileges.json
     - synthlog:samples/windows/security/4720-user-created.json
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-09, sha256: 1c25a31c9595b163d6100774644b1b6cec63fd17bb8745053a2a166b1beacc72}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 1692b608836008c86ff7359b8f7b93d950c652b141ed2fd6fb91f805dbe116c5}
 format:
   name: xml
   envelope: {type: none}
@@ -117,8 +117,10 @@ fields:
   - {name: e4625.KeyLength, type: int, const: 0}
   - {name: e4625.ProcessId, const: "0x0"}
   - {name: e4625.ProcessName, const: "-"}
-  - {name: e4625.IpAddress, type: ip, from: activity.src.ip}
-  - {name: e4625.IpPort, type: int, from: activity.src.port}
+  # A failed logon without a source address (a local or console attempt) has "-" in both, as
+  # Windows writes it.
+  - {name: e4625.IpAddress, type: ip, from: activity.src.ip, default: "-"}
+  - {name: e4625.IpPort, type: int, from: activity.src.port, default: "-"}
   # 4648: the logged-on user runs a process with the domain administrator's credentials.
   - {name: e4648.SubjectUserSid, from: user.sid}
   - {name: e4648.SubjectUserName, from: user.account}
@@ -191,14 +193,14 @@ event_types:
       e4624.KeyLength: 128
       e4624.ProcessId: "0x0"
       e4624.ProcessName: "-"
-      e4624.IpAddress: {from: activity.src.ip}
-      e4624.IpPort: {from: activity.src.port}
+      e4624.IpAddress: {from: activity.src.ip, default: "-"}
+      e4624.IpPort: {from: activity.src.port, default: "-"}
   - name: logon_remote_interactive
     weight: 1
     include: ["System.*", "e4624.*"]
     set:
       e4624.LogonType: 10
-      e4624.IpAddress: {from: activity.src.ip}
+      e4624.IpAddress: {from: activity.src.ip, default: "-"}
       e4624.IpPort: "0"
   - name: logon_failed_unknown_user
     weight: 2
@@ -251,10 +253,24 @@ pools:
     - privileges: "SeSecurityPrivilege\n\t\t\tSeBackupPrivilege\n\t\t\tSeRestorePrivilege\n\t\t\tSeTakeOwnershipPrivilege\n\t\t\tSeDebugPrivilege\n\t\t\tSeSystemEnvironmentPrivilege\n\t\t\tSeLoadDriverPrivilege\n\t\t\tSeImpersonatePrivilege\n\t\t\tSeDelegateSessionUserImpersonatePrivilege"
       verified: true
       source: synthlog:samples/windows/security/4672-special-privileges.json
+# Mode 2: a successful logon picks the 4624 event type by logon_type (2, 3 and 10, the ones in
+# the samples; other types are not recorded). A privileged logon adds 4672, as Windows writes
+# it right after the 4624. A failed logon picks 4625 by reason (SubStatus 0xc000006a for a wrong
+# password, 0xc0000064 for an unknown account).
 observes:
-  - {activity: auth.logon, when: {outcome: success}, event_type: logon_network}
-  - {activity: auth.logon, when: {outcome: failure}, event_type: logon_failed_unknown_user}
-  - {activity: account.change, event_type: user_created}
+  - {activity: auth.logon, when: {outcome: success, logon_type: 2}, event_type: logon_interactive}
+  - {activity: auth.logon, when: {outcome: success, logon_type: 3}, event_type: logon_network}
+  - activity: auth.logon
+    when: {outcome: success, logon_type: 10}
+    event_type: logon_remote_interactive
+  - {activity: auth.logon, when: {outcome: success, privileged: true}, event_type: special_privileges}
+  - activity: auth.logon
+    when: {outcome: failure, reason: bad_password}
+    event_type: logon_failed_bad_password
+  - activity: auth.logon
+    when: {outcome: failure, reason: unknown_user}
+    event_type: logon_failed_unknown_user
+  - {activity: account.change, when: {action: created}, event_type: user_created}
 validation:
   wazuh:
     # Wazuh's Windows rules (60000 and below) need the decoder windows_eventchannel, which is

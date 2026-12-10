@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: utm/ips
 version_ref: "FortiOS 7.4"
-revision: 3
+revision: 4
 status: approved
 description: FortiGate IPS signature log. One line per detected or blocked IPS signature hit.
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
   select: {type: utm, subtype: ips}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-09, sha256: ee57203e5847c46682bf1002e5235f39be66b05e7eb2ab7a8608b19d908b0cb6}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 5a5dd15d1350a606967003def97bb07872eec3cc0f98ec97f2e8689bc58bdbbb}
 format:
   envelope:
     type: pri
@@ -41,10 +41,12 @@ fields:
   - {name: srccountry, from: activity.src.country, default: Reserved}
   - {name: dstip, type: ip, from: activity.dst.ip}
   - {name: dstcountry, from: activity.dst.country, default: Reserved}
-  - {name: srcintf, const: port1}
-  - {name: srcintfrole, const: wan}
-  - {name: dstintf, const: port5}
-  - {name: dstintfrole, const: dmz}
+  # Mode 2: interfaces and zones come from the environment device (the interface connected to
+  # the segment of each side's address); Mode 1 and unmatched segments use these defaults.
+  - {name: srcintf, from: activity.src.intf, default: port1}
+  - {name: srcintfrole, from: activity.src.intf_role, default: wan}
+  - {name: dstintf, from: activity.dst.intf, default: port5}
+  - {name: dstintfrole, from: activity.dst.intf_role, default: dmz}
   - {name: sessionid, type: int, gen: int, args: {min: 1000, max: 2000000000}}
   - {name: action, enum: [dropped, detected, reset, pass]}
   - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}

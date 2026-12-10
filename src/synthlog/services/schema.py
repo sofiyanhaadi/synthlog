@@ -7,12 +7,16 @@ from typing import Any
 from pydantic import BaseModel
 
 from synthlog.errors import InputError
+from synthlog.models.environment import EnvironmentFile
 from synthlog.models.stream import Stream
 from synthlog.models.workspace import WorkspaceConfig
 from synthlog.profiles.schema import Profile
+from synthlog.scenario.schema import Scenario
 
 _KINDS: dict[str, type[BaseModel]] = {
+    "environment": EnvironmentFile,
     "profile": Profile,
+    "scenario": Scenario,
     "stream": Stream,
     "workspace": WorkspaceConfig,
 }

@@ -54,6 +54,16 @@ def render_error_text(exc: SynthlogError) -> str:
     return f"error: {exc.message}{suffix}"
 
 
+def render_issues_text(exc: SynthlogError) -> str:
+    """One `error:` line per issue in the error data (several problems), else the plain error."""
+    issues = (exc.data or {}).get("issues") or []
+    if len(issues) < 2:
+        return render_error_text(exc)
+    return "\n".join(
+        f"error: {i['message']}" + (f" (at {i['path']})" if i["path"] else "") for i in issues
+    )
+
+
 def run_service(
     call: Callable[[], T],
     *,

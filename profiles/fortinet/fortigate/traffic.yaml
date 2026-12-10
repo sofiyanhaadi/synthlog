@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: traffic
 version_ref: "FortiOS 7.4"
-revision: 2
+revision: 3
 status: approved
 description: FortiGate forward traffic log. Accepted, closed and denied sessions through a policy.
 provenance:
@@ -14,7 +14,7 @@ provenance:
     - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
   select: {type: traffic, subtype: forward}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-04, sha256: 596e7792b3685c2ca5765142beec0d6e3f98ce48b9eeb98db534ec9ea13c6c20}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 06e483c03790d44dfd6c64f9a2a4713be304cd1c0b2354b0a005220e1653a278}
 format:
   envelope:
     type: pri
@@ -35,12 +35,14 @@ fields:
   - {name: vd, const: root}
   - {name: srcip, type: ip, from: activity.src.ip}
   - {name: srcport, type: int, from: activity.src.port}
-  - {name: srcintf, const: port1}
-  - {name: srcintfrole, const: wan}
+  # Mode 2: interfaces and zones come from the environment device (the interface connected to
+  # the segment of each side's address); Mode 1 and unmatched segments use these defaults.
+  - {name: srcintf, from: activity.src.intf, default: port1}
+  - {name: srcintfrole, from: activity.src.intf_role, default: wan}
   - {name: dstip, type: ip, from: activity.dst.ip}
   - {name: dstport, type: int, from: activity.dst.port}
-  - {name: dstintf, const: port5}
-  - {name: dstintfrole, const: dmz}
+  - {name: dstintf, from: activity.dst.intf, default: port5}
+  - {name: dstintfrole, from: activity.dst.intf_role, default: dmz}
   - {name: sessionid, type: int, gen: int, args: {min: 1000, max: 2000000000}}
   - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
   - {name: action, enum: [accept, close, deny]}

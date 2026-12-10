@@ -9,7 +9,7 @@ description = "Synthetic security log generator"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["typer", "pydantic>=2", "pyyaml", "httpx"]
+dependencies = ["typer", "pydantic>=2", "pyyaml", "httpx", "tzdata"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
@@ -35,5 +35,6 @@ testpaths = ["tests"]
 addopts = "-m \"not wazuh and not perf\""
 markers = [
     "wazuh: needs a live Wazuh manager (SYNTHLOG_WAZUH_URL and API credentials)",
+    "realtime_clock: runs in real wall-clock time (a few seconds); part of the normal run",
     "perf: slow throughput and real-clock pacing checks; run by hand with -m perf",
 ]

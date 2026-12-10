@@ -1,0 +1,44 @@
+# Log4Shell against the DMZ portal, then a macro-launched PowerShell on a finance laptop.
+# No attack strings are stored here: the user agent and the encoded command are placeholders.
+id: log4shell-dmz
+environment: examplecorp
+start: 2026-11-30T07:00:00Z
+duration: 2h
+seed: 42
+background:
+  - {activity: net.connection, from: "segment:user_lan", to: "segment:internet", rate: 20/min}
+  - {activity: auth.logon, hosts: "role:workstation", rate: 2/min}
+steps:
+  - id: s1-exploit
+    at: "+00:05:12"
+    mitre: [T1190]
+    activities:
+      - type: net.exploit
+        src: 203.0.113.77
+        dst: "host:portal"
+        port: 80
+        cve: CVE-2021-44228
+        url: /api/v1/login
+        user_agent: "Mozilla/5.0 (placeholder; payload not stored)"
+        outcome: detected
+    # No per-vendor logs needed: FortiGate and PA-3220 sit on the internet -> dmz path, so
+    # both write an IPS log with their own Log4Shell signature.
+  - id: s2-macro-powershell
+    at: "+00:41:00"
+    mitre: [T1059.001, T1027]
+    activities:
+      - type: host.process
+        host: FIN-LT-0231
+        user: finance.user01
+        parent: 'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE'
+        image: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+        command_line: "powershell.exe -NoP -W Hidden -Enc <base64 omitted>"
+        detect: {vision_one: "Suspicious Encoded PowerShell Spawned by Office Application"}
+    expect:
+      - {siem: wazuh, rule_id: "<rule-id>", note: "rule expected to fire"}
+red_herrings:
+  - id: rh-1
+    at: "+01:10:00"
+    activities:
+      - {type: auth.logon, host: FIN-LT-0231, user: finance.user01, outcome: failure, count: 3}
+    note: "Mistyped password after the lock screen, not an attack"

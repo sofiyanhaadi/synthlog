@@ -38,7 +38,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: sysmon
 version_ref: Sysmon event schema of the samples (event 1 and 3 version 5, event 11 version 2)
-revision: 1
+revision: 2
 status: approved
 description: Sysmon events as XML, one per line, from an EXAMPLECORP endpoint (process create, network connect, file create).
 provenance:
@@ -46,7 +46,7 @@ provenance:
     - elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json
     - synthlog:samples/windows/sysmon/11-file-create.json
   authored_by: {agent: claude-code, model: claude-haiku-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: 3c0eed150b37ed4eacae503013e652e033ff9d311ac051539e81979864d7c118}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 5d2bdcde0b19d7b6cba84bf930b0541def2eb03e7526337af74ed6025858be24}
 format:
   name: xml
   envelope: {type: none}
@@ -108,7 +108,7 @@ fields:
   - {name: e1.Hashes, template: "SHA1={e1._sha1}"}
   - {name: e1.ParentProcessGuid, template: "{{e1._parent_guid}}"}
   - {name: e1.ParentProcessId, type: int, gen: int, args: {min: 500, max: 9999}}
-  - {name: e1.ParentImage, pool: parent_images, attr: image, match: {detect: activity.detect}}
+  - {name: e1.ParentImage, from: activity.parent.image}
   - {name: e1.ParentCommandLine, from: activity.parent.command_line}
   - {name: e1.ParentUser, template: "{e1._domain}\\{e1._account}"}
   # 3: network connect. The source is the endpoint; the destination is `activity.dst.*`.
@@ -180,17 +180,6 @@ pools:
       integrity_level: High
       verified: false
       source: "no version resource assumed (Sysmon writes '-'), not in a sample"
-  # The parent of each activity: the Office document host of the encoded PowerShell, and the
-  # command shell of the mimikatz launch (the parent command lines of pipeline/activity.py).
-  parent_images:
-    - detect: "Suspicious Encoded PowerShell Spawned by Office Application"
-      image: 'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE'
-      verified: false
-      source: "the path in the activity's parent command line, not in a sample"
-    - detect: "Credential Dumping via Mimikatz"
-      image: 'C:\Windows\system32\cmd.exe'
-      verified: false
-      source: "the path in the activity's parent command line; a sample has the path as an Image"
   # Port names by port. 443 is in the Elastic network sample; the others are the IANA names.
   destination_ports:
     - {port: "443", name: https, verified: true, source: elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json}

@@ -16,6 +16,15 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from synthlog.models.environment import (
+    EnvDevice,
+    EnvironmentFile,
+    Host,
+    Interface,
+    Org,
+    Segment,
+    User,
+)
 from synthlog.profiles.schema import Profile
 
 _ABBREVIATIONS = {
@@ -143,3 +152,75 @@ class LabEntities:
         """The host and its user for event number `index` (cycles through the lab)."""
         i = index % len(self.hosts)
         return self.hosts[i], self.users[i]
+
+
+_FAMILIES = {
+    "fgt": "fortinet.fortigate",
+    "pa": "panw.panos",
+    "cp": "checkpoint.firewall",
+    "v1": "trendmicro.vision_one",
+}
+_LAB_AGENTS = ["windows_security", "sysmon", "vision_one"]
+
+
+def lab_environment(seed: int = 1) -> EnvironmentFile:
+    """`lab-default` as an environment: the lab entities and one device per profile family.
+
+    The hosts and users are the ones `LabEntities(seed)` gives to Mode 1 events. Device ids and
+    hostnames match what `fire` uses; serial and source_ip come from their own seeded RNG, so
+    they differ from the ones `lab_device` draws from a run's RNG (kept so Mode 1 output stays
+    byte-identical).
+    """
+    entities = LabEntities(seed)
+    ids = random.Random(f"{seed}/lab-environment")
+    devices = []
+    for slug, family in _FAMILIES.items():
+        role = _ROLES.get(slug, "lab")
+        net = slug != "v1"  # a cloud tenant sits on no network
+        devices.append(
+            EnvDevice(
+                id=f"{slug}-{role}-01",
+                profile_family=family,
+                hostname=f"{slug.upper()}-{role.upper()}-01",
+                serial=_serial(slug, ids),
+                source_ip=f"192.0.2.{ids.randint(1, 254)}",
+                inline=net,
+                interfaces=(
+                    {
+                        "port1": Interface(segment="internet", role="wan"),
+                        "port2": Interface(segment="lab_lan", role="lan"),
+                    }
+                    if net
+                    else {}
+                ),
+            )
+        )
+    return EnvironmentFile(
+        id="lab-default",
+        org=Org(name="ExampleCorp", dns_domain=DNS_SUFFIX, ad_domain=DOMAIN, timezone="UTC"),
+        segments=[
+            Segment(name="internet", cidr="203.0.113.0/24", external=True),
+            Segment(name="lab_lan", cidr="10.20.0.0/16"),
+        ],
+        users=[
+            User(
+                name=user["account"],
+                dept=department.upper() if len(department) <= 2 else department.capitalize(),
+                sid=user["sid"],
+            )
+            for user, department in zip(entities.users, _DEPARTMENTS, strict=True)
+        ],
+        hosts=[
+            Host(
+                name=host["name"],
+                fqdn=host["fqdn"],
+                ip=host["ip"],
+                os="windows11",
+                owner=user["account"],
+                role="workstation",
+                agents=list(_LAB_AGENTS),
+            )
+            for host, user in zip(entities.hosts, entities.users, strict=True)
+        ],
+        devices=devices,
+    )

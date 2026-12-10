@@ -1,0 +1,38 @@
+id: examplecorp
+org: {name: ExampleCorp, dns_domain: corp.example.com, ad_domain: EXAMPLECORP, timezone: Asia/Jakarta}
+segments:
+  - {name: internet, cidr: 203.0.113.0/24, external: true}
+  - {name: dmz,      cidr: 10.10.50.0/24}
+  - {name: user_lan, cidr: 10.20.0.0/16}
+  - {name: servers,  cidr: 10.30.0.0/24}
+users:
+  - {name: finance.user01, dept: Finance, sid: "S-1-5-21-1111111111-2222222222-3333333333-1121"}
+  - {name: it.admin, dept: IT, privileged: true}
+hosts:
+  - {name: FIN-LT-0231, ip: 10.20.31.45, os: windows11, owner: finance.user01, role: workstation,
+     agents: [windows_security, sysmon, vision_one]}
+  - {name: portal, fqdn: portal.example.com, ip: 10.10.50.20, os: ubuntu22, role: web}
+devices:
+  - id: fgt-dc-01
+    profile_family: fortinet.fortigate
+    hostname: FGT-DC-01
+    serial: FG100FTK23000001
+    source_ip: 10.0.0.11                  # for the identity mode "bind"
+    inline: true                          # can block, not only watch
+    interfaces:
+      port1: {segment: internet, role: wan}
+      port5: {segment: dmz,      role: dmz}
+      port6: {segment: user_lan, role: lan}
+    features: [ips, app_control]
+  - id: pa-dc
+    profile_family: panw.panos
+    hostname: PA-3220-DC
+    serial: "013201000123456"
+    inline: true
+    interfaces:
+      ethernet1/1: {segment: internet, zone: untrust}
+      ethernet1/3: {segment: dmz, zone: dmz}
+    features: [threat]
+  - id: v1
+    profile_family: trendmicro.vision_one
+    tenant: examplecorp

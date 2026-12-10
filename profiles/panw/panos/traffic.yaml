@@ -8,7 +8,7 @@ vendor: Palo Alto Networks
 product: PAN-OS
 log_type: traffic
 version_ref: "PAN-OS 11.0"
-revision: 1
+revision: 2
 status: approved
 description: PAN-OS TRAFFIC log. Ended sessions (end) and sessions refused by policy (drop, deny).
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-traffic-sample.log
   select: {type: TRAFFIC}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: 5d3703deb0e5ee76851f75f16d4e17d5b3130117c5a8c95832c2e6265028398e}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 8b7a32213dd163e96cb29be47e0b1fdf9ead406315a75f43cf9cf5a17be9f61c}
 format:
   envelope: {type: rfc3164, facility: 1, severity: 6}
   body: {type: csv}
@@ -37,10 +37,12 @@ fields:
   - {name: dst_user, const: ""}
   - {name: app, from: activity.dst.port, map: {"80": web-browsing, "443": ssl, "22": ssh, "3389": ms-rdp}, default: web-browsing}
   - {name: vsys, const: vsys1}
-  - {name: from_zone, const: untrust}
-  - {name: to_zone, const: dmz}
-  - {name: inbound_if, const: ethernet1/1}
-  - {name: outbound_if, const: ethernet1/3}
+  # Mode 2: interfaces and zones come from the environment device (the interface connected to
+  # the segment of each side's address); Mode 1 and unmatched segments use these defaults.
+  - {name: from_zone, from: activity.src.zone, default: untrust}
+  - {name: to_zone, from: activity.dst.zone, default: dmz}
+  - {name: inbound_if, from: activity.src.intf, default: ethernet1/1}
+  - {name: outbound_if, from: activity.dst.intf, default: ethernet1/3}
   - {name: log_action, const: Log-Forwarding-SIEM}
   - {name: logged_time, gen: time.local, fmt: "%Y/%m/%d %H:%M:%S"}
   - {name: session_id, type: int, gen: int, args: {min: 1000, max: 2000000000}}

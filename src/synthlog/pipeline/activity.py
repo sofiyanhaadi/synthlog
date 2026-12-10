@@ -44,6 +44,7 @@ def process_activity(rng: random.Random, user: dict[str, Any]) -> dict[str, Any]
             "detect": "Suspicious Encoded PowerShell Spawned by Office Application",
             "image": _POWERSHELL,
             "command_line": f"powershell.exe -NoP -W Hidden -Enc {encoded}",
+            "parent.image": word,
             "parent.command_line": f'"{word}" /n "{doc}"',
             "sha1": sha1,
         }
@@ -51,6 +52,7 @@ def process_activity(rng: random.Random, user: dict[str, Any]) -> dict[str, Any]
         "detect": "Credential Dumping via Mimikatz",
         "image": r"C:\Windows\Temp\mimikatz.exe",
         "command_line": 'mimikatz.exe "privilege::debug" "sekurlsa::logonpasswords" exit',
+        "parent.image": r"C:\Windows\system32\cmd.exe",
         "parent.command_line": r"C:\Windows\system32\cmd.exe",
         "sha1": sha1,
     }

@@ -58,7 +58,7 @@ def _original(name: str) -> dict:
 
 def test_profile_loads_and_references_are_consistent():
     profile = _load()
-    assert profile.id == "microsoft.windows.security" and profile.revision == 3
+    assert profile.id == "microsoft.windows.security" and profile.revision == 5
     assert not check_references(profile)
     assert profile.status in {"draft", "validated", "approved"}
     assert (profile.provenance.reviewed_by is None) == (profile.status != "approved")

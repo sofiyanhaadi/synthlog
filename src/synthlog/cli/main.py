@@ -5,11 +5,14 @@ from __future__ import annotations
 import typer
 
 from synthlog.cli.doctor import doctor
+from synthlog.cli.env import env_app
 from synthlog.cli.fire import fire
 from synthlog.cli.output import run_schema, run_service
 from synthlog.cli.profile import profile_app
 from synthlog.cli.replay import replay
+from synthlog.cli.run import run
 from synthlog.cli.samples import samples_app
+from synthlog.cli.scenario import scenario_app
 from synthlog.cli.workspace import workspace_app
 from synthlog.services import schema as schema_service
 from synthlog.services import system
@@ -18,8 +21,11 @@ app = typer.Typer(help="synthlog: synthetic security log generator.", no_args_is
 app.add_typer(workspace_app, name="workspace")
 app.add_typer(samples_app, name="samples")
 app.add_typer(profile_app, name="profile")
+app.add_typer(env_app, name="env")
+app.add_typer(scenario_app, name="scenario")
 app.command("fire")(fire)
 app.command("replay")(replay)
+app.command("run")(run)
 app.command("doctor")(doctor)
 
 
@@ -44,7 +50,9 @@ def version(
 
 @app.command()
 def schema(
-    kind: str = typer.Argument(..., help="Document kind: profile, stream or workspace."),
+    kind: str = typer.Argument(
+        ..., help="Document kind: profile, stream, workspace, environment or scenario."
+    ),
 ) -> None:
     """Print the JSON Schema of a document kind."""
     run_schema(lambda: schema_service.get_schema(kind))

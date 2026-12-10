@@ -29,7 +29,7 @@ def _load(profile_id: str):
 @pytest.mark.parametrize("profile_id", COLUMNS)
 def test_profile_loads_and_references_are_consistent(profile_id):
     profile = _load(profile_id)
-    assert profile.id == profile_id and profile.revision == 1
+    assert profile.id == profile_id and profile.revision == 2
     assert not check_references(profile)
     assert profile.status in {"validated", "approved"}
     assert profile.version_ref == "PAN-OS 11.0"

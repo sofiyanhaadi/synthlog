@@ -183,7 +183,10 @@ class Engine:
         self.run = run or {}
         self.env = env if env is not None else {"org.timezone": "UTC"}
         positional = self.format.body.type == "csv"
+        self._positional = positional
         self._plans = [_build_plan(profile, e, positional) for e in profile.event_types]
+        self._base_plans = len(self._plans)  # plans added by `variant` are never drawn at random
+        self._variants: dict[tuple[str, tuple[tuple[str, int], ...]], int] = {}
         self._weights = [e.weight for e in profile.event_types]
         self._plan_cum = _cumulative(self._weights)
         self._counters: dict[tuple[str, str], int] = {}
@@ -463,6 +466,35 @@ class Engine:
             raise InputError(f"envelope severity resolved to {value}, expected 0-7")
         return value
 
+    def variant(self, event: str, overrides: dict[str, ValueSpec]) -> int:
+        """Plan number of `event` with `overrides` laid over its own `set` (Mode 2 `observes`).
+
+        The plan is compiled once and reused; pass the number to `render(plan=...)`. Plans made
+        here are never picked at random, so profiles rendered without variants are unchanged.
+        """
+        key = (event, tuple(sorted((name, id(spec)) for name, spec in overrides.items())))
+        found = self._variants.get(key)
+        if found is not None:
+            return found
+        base = next((e for e in self.profile.event_types if e.name == event), None)
+        if base is None:
+            names = ", ".join(e.name for e in self.profile.event_types)
+            raise InputError(
+                f"unknown event type '{event}' for {self.profile.id}; available: {names}"
+            )
+        merged = base.model_copy(update={"set": {**base.set, **overrides}})
+        plan = _build_plan(self.profile, merged, self._positional)
+        self._plans.append(plan)
+        self._steps.append(self._compile_steps(plan))
+        if self.format.body.type == "kv":
+            self._kv.append(
+                compile_kv(self.format.body, [(f.name, f.type, f.quote) for f in plan.output])
+            )
+        self._edge_cases.append([])
+        index = len(self._plans) - 1
+        self._variants[key] = index
+        return index
+
     def render(
         self,
         device: Device,
@@ -470,15 +502,18 @@ class Engine:
         when: datetime,
         host: dict[str, Any] | None = None,
         user: dict[str, Any] | None = None,
+        plan: int | None = None,
     ) -> RenderedEvent:
-        if self._locked is not None:
+        if plan is not None:
+            index = plan
+        elif self._locked is not None:
             index = self._locked
         elif self._plan_cum is None:
-            index = self.rng.choices(range(len(self._plans)), weights=self._weights)[0]
+            index = self.rng.choices(range(self._base_plans), weights=self._weights)[0]
         else:
             cum, total = self._plan_cum
-            index = bisect(cum, self.rng.random() * total, 0, len(self._plans) - 1)
-        plan = self._plans[index]
+            index = bisect(cum, self.rng.random() * total, 0, self._base_plans - 1)
+        chosen = self._plans[index]
         values: dict[str, Any] = {}
         ctx: Context = {
             "device": self._device_dump(device),
@@ -522,21 +557,23 @@ class Engine:
             values[name] = value
         body = self.format.body
         if body.type == "csv":  # positional: an omitted optional field is an empty column
-            cells = [CsvItem(f.quote, values[f.name]) for f in plan.output]
+            cells = [CsvItem(f.quote, values[f.name]) for f in chosen.output]
             text = format_csv(body, cells)
         elif body.type == "json" and body.style == "wazuh_eventchannel":
             # an omitted item stays in the list (empty): `%n` of the message counts every item
-            cells = [XmlItem(f.name, values[f.name]) for f in plan.output]
+            cells = [XmlItem(f.name, values[f.name]) for f in chosen.output]
             text = format_wazuh_eventchannel(body, cells)
         elif body.type == "json":
             members = [
                 JsonItem(f.name, f.type, values[f.name])
-                for f in plan.output
+                for f in chosen.output
                 if f.name not in omitted
             ]
             text = format_json(body, members)
         elif body.type == "xml":
-            cells = [XmlItem(f.name, values[f.name]) for f in plan.output if f.name not in omitted]
+            cells = [
+                XmlItem(f.name, values[f.name]) for f in chosen.output if f.name not in omitted
+            ]
             text = format_xml(body, cells)
         else:
             assert body.type == "kv"
@@ -559,7 +596,7 @@ class Engine:
                 msgid=self._header_value("msgid", ctx, state, cache),
             )
         return RenderedEvent(
-            event_type=plan.event.name,
+            event_type=chosen.event.name,
             line=line,
             values=values,
             edge_case=edge.field if edge else None,

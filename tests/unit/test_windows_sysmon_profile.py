@@ -200,7 +200,7 @@ def _samples(tmp_path: Path, synthlog_home) -> Path:
 
 def test_profile_loads_and_references_are_consistent():
     profile = _load()
-    assert profile.id == "microsoft.windows.sysmon" and profile.revision == 1
+    assert profile.id == "microsoft.windows.sysmon" and profile.revision == 2
     assert not check_references(profile)
     assert profile.status in {"draft", "validated", "approved"}
     assert profile.log_type == "sysmon"

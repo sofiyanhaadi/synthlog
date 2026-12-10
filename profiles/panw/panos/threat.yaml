@@ -7,7 +7,7 @@ vendor: Palo Alto Networks
 product: PAN-OS
 log_type: threat/vulnerability
 version_ref: "PAN-OS 11.0"
-revision: 1
+revision: 2
 status: approved
 description: PAN-OS THREAT log for vulnerability protection hits (IPS), one line per detected or blocked exploit attempt.
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - synthlog:samples/panw/panos/threat-vulnerability-log4shell.log
   select: {type: THREAT, subtype: vulnerability}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: ee4d739f4c3fbcbe738aa91e69006450a87c0007febc4f642ce4a351c0c638f4}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 539b3e257fbad7de136b812b29849114121c092702f5940af81a1eba04162bf9}
 format:
   envelope: {type: rfc3164, facility: 1, severity: 6}
   body: {type: csv}
@@ -37,10 +37,12 @@ fields:
   - {name: dst_user, const: ""}
   - {name: app, from: activity.dst.port, map: {"80": web-browsing, "443": ssl, "22": ssh, "3389": ms-rdp}, default: web-browsing}
   - {name: vsys, const: vsys1}
-  - {name: from_zone, const: untrust}
-  - {name: to_zone, const: dmz}
-  - {name: inbound_if, const: ethernet1/1}
-  - {name: outbound_if, const: ethernet1/3}
+  # Mode 2: interfaces and zones come from the environment device (the interface connected to
+  # the segment of each side's address); Mode 1 and unmatched segments use these defaults.
+  - {name: from_zone, from: activity.src.zone, default: untrust}
+  - {name: to_zone, from: activity.dst.zone, default: dmz}
+  - {name: inbound_if, from: activity.src.intf, default: ethernet1/1}
+  - {name: outbound_if, from: activity.dst.intf, default: ethernet1/3}
   - {name: log_action, const: Log-Forwarding-SIEM}
   - {name: logged_time, gen: time.local, fmt: "%Y/%m/%d %H:%M:%S"}
   - {name: session_id, type: int, gen: int, args: {min: 1000, max: 2000000000}}
