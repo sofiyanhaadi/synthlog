@@ -1,0 +1,362 @@
+soc_priority,soc_domain,package,product,deprecated,collection,data_streams,sample_files,elastic_categories,mapping_basis
+Core,Firewall / NGFW,arista_ngfw,Arista NG Firewall,no,syslog/file,log,12,"network, network_security, firewall_security, ids_ips, security",override
+Core,Firewall / NGFW,barracuda_cloudgen_firewall,Barracuda CloudGen Firewall Logs,no,API/cloud,log,3,"network, security, firewall_security",category:firewall
+Core,Firewall / NGFW,cato_networks,Cato Networks,no,API/cloud,"audit, event",2,"security, network_security, vpn_security, firewall_security",override
+Core,Firewall / NGFW,checkpoint,Check Point,no,syslog/file,firewall,11,"security, network, firewall_security",category:firewall
+Core,Firewall / NGFW,cisco_asa,Cisco ASA,no,syslog/file,log,23,"network, security, firewall_security",category:firewall
+Core,Firewall / NGFW,cisco_ftd,Cisco FTD,no,syslog/file,log,20,"network, security, firewall_security",category:firewall
+Core,Firewall / NGFW,fortinet_fortigate,Fortinet FortiGate Firewall Logs,no,syslog/file,log,10,"security, network, firewall_security",category:firewall
+Core,Firewall / NGFW,fortinet_fortimanager,Fortinet FortiManager Logs,no,syslog/file,log,2,"security, network, firewall_security",category:firewall
+Core,Firewall / NGFW,iptables,Iptables,no,syslog/file + API/cloud,log,3,"network, security",override
+Core,Firewall / NGFW,juniper_netscreen,Juniper NetScreen (Deprecated),yes,syslog/file,log,1,"network, security, firewall_security",category:firewall
+Core,Firewall / NGFW,juniper_srx,Juniper SRX,no,syslog/file,log,7,"network, security, firewall_security",category:firewall
+Core,Firewall / NGFW,panw,Palo Alto Next-Gen Firewall,no,syslog/file,panos,20,"security, network",override
+Core,Firewall / NGFW,pfsense,pfSense,no,syslog/file,log,12,"network, security, firewall_security, network_security",category:firewall
+Core,Firewall / NGFW,sonicwall_firewall,SonicWall Firewall,no,syslog/file,log,4,"network, security, firewall_security, network_security",category:firewall
+Core,Firewall / NGFW,sophos,Sophos,no,syslog/file,"utm, xg",22,"security, network, firewall_security",category:firewall
+Core,Firewall / NGFW,stormshield,StormShield SNS,no,syslog/file,log,2,"network, security, firewall_security, network_security",category:firewall
+Core,Firewall / NGFW,watchguard_firebox,WatchGuard Firebox,no,syslog/file,log,4,"security, network, firewall_security, siem",category:firewall
+Core,IDS/IPS & NDR,netscout,Arbor Peakflow SP Logs (Deprecated),yes,syslog/file,sightline,1,"security, network",override
+Core,IDS/IPS & NDR,beelzebub,Beelzebub,no,syslog/file + API/cloud,logs,1,"network, security, threat_intel",override
+Core,IDS/IPS & NDR,crowdsec,CrowdSec,no,syslog/file + API/cloud,alert,3,"security, network",override
+Core,IDS/IPS & NDR,darktrace,Darktrace,no,syslog/file + API/cloud,"ai_analyst_alert, model_breach_alert, system_status_alert",3,"security, network_security",override
+Core,IDS/IPS & NDR,endace,Endace,no,API/cloud,"flow, log",2,"aws, cloud, custom, network",override
+Core,IDS/IPS & NDR,extrahop,ExtraHop,no,API/cloud,"detection, investigation",2,security,override
+Core,IDS/IPS & NDR,fireeye,FireEye Network Security,no,syslog/file,nx,1,"network, security",override
+Core,IDS/IPS & NDR,network_traffic,Network Packet Capture,no,API/cloud,"amqp, dhcpv4, dns, http, memcached, mongodb, mysql, pgsql, redis, thrift",10,"network, security",override
+Core,IDS/IPS & NDR,opencanary,OpenCanary,no,syslog/file + API/cloud,events,2,security,override
+Core,IDS/IPS & NDR,snort,Snort,no,syslog/file,log,6,"ids_ips, security, network_security",category:ids_ips
+Core,IDS/IPS & NDR,suricata,Suricata,no,syslog/file,eve,7,"network, security, ids_ips, network_security",category:ids_ips
+Core,IDS/IPS & NDR,vectra_detect,Vectra Detect,no,syslog/file,log,10,"security, network_security, siem",override
+Core,IDS/IPS & NDR,vectra_rux,Vectra RUX,no,API/cloud,"audit, detection_event, entity_event, health, lockdown",5,"security, edr_xdr, siem",override
+Core,IDS/IPS & NDR,zeek,Zeek,no,syslog/file,"capture_loss, connection, dce_rpc, dhcp, dnp3, dns, dpd, files, ftp, http, intel, irc, kerberos, known_certs, known_hosts, known_services, modbus, mysql, notice, ntlm, ntp, ocsp, pe, radius, rdp, rfb, signature, sip, smb_cmd, smb_files, smb_mapping, smtp, snmp, socks, software, ssh, ssl, stats, syslog, traceroute, tunnel, weird, x509",43,"network, security",override
+Core,IDS/IPS & NDR,zeronetworks,Zero Networks,no,API/cloud,audit,1,"security, siem, network_security",override
+Core,EDR / XDR / Endpoint,airlock_digital,Airlock Digital,no,API/cloud,"agent, execution_histories, server_activities",3,security,override
+Core,EDR / XDR / Endpoint,bitdefender,BitDefender,no,API/cloud,"push_configuration, push_notifications, push_statistics",4,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,checkpoint_harmony_endpoint,Check Point Harmony Endpoint,no,API/cloud,"antibot, antimalware, forensics, threatemulation, threatextraction, urlfiltering, zerophishing",13,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,cisco_secure_endpoint,Cisco Secure Endpoint,no,API/cloud,event,10,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,crowdstrike,CrowdStrike,no,syslog/file + API/cloud,"alert, falcon, fdr, host, identity_protection_assessment, identity_protection_timeline, vulnerability",58,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,cybereason,Cybereason,no,API/cloud,"logon_session, malop_connection, malop_process, malware, poll_malop, suspicions_process",6,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,cylance,CylanceProtect Logs (Deprecated),yes,syslog/file,protect,2,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,eset_protect,ESET PROTECT,no,syslog/file + API/cloud,"detection, device, device_task, device_vulnerability, event",5,"security, edr_xdr, vulnerability_management",override
+Core,EDR / XDR / Endpoint,fortinet_forticlient,Fortinet FortiClient Logs (Deprecated),yes,syslog/file,log,1,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,fortinet_fortiedr,Fortinet FortiEDR Logs,no,syslog/file,log,1,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,santa,Google Santa,no,syslog/file,log,1,security,override
+Core,EDR / XDR / Endpoint,harfanglab,HarfangLab EDR,no,API/cloud,generic,1,security,override
+Core,EDR / XDR / Endpoint,jamf_protect,Jamf Protect,no,API/cloud,"alerts, telemetry, telemetry_legacy, web_threat_events, web_traffic_events",7,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,microsoft_defender_endpoint,Microsoft Defender for Endpoint,no,syslog/file + API/cloud,"baseline, configuration, information_gathering, log, machine, machine_action, vulnerability",7,"security, edr_xdr, siem, vulnerability_workflow, cloudsecurity_cdr",override
+Core,EDR / XDR / Endpoint,m365_defender,Microsoft Defender XDR,no,API/cloud,"alert, event, incident, vulnerability",11,"security, edr_xdr, vulnerability_workflow, cloudsecurity_cdr",override
+Core,EDR / XDR / Endpoint,neon_cyber,Neon Cyber,no,API/cloud,"detections, events",2,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,nextron_thor,Nextron THOR Cloud,no,API/cloud,thor_forwarding,3,security,override
+Core,EDR / XDR / Endpoint,panw_cortex_xdr,Palo Alto Cortex XDR,no,API/cloud,"alerts, event, incidents",10,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,sentinel_one,SentinelOne,no,API/cloud,"activity, agent, alert, application, application_risk, group, threat, threat_event, unified_alert",9,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,sentinel_one_cloud_funnel,SentinelOne Cloud Funnel,no,API/cloud,event,14,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,sophos_central,Sophos Central,no,API/cloud,"alert, event",4,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,symantec_endpoint,Symantec Endpoint Protection,no,syslog/file,log,17,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,symantec_endpoint_security,Symantec Endpoint Security,no,API/cloud,"event, incident",15,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,tanium,Tanium,no,syslog/file + API/cloud,"action_history, client_status, discover, endpoint_config, reporting, threat_response",9,security,override
+Core,EDR / XDR / Endpoint,trellix_edr_cloud,Trellix EDR Cloud,no,API/cloud,event,1,"cloud, security, edr_xdr, siem",override
+Core,EDR / XDR / Endpoint,trellix_epo_cloud,Trellix ePO Cloud,no,API/cloud,"device, event, group",3,"security, edr_xdr, siem",override
+Core,EDR / XDR / Endpoint,trellix_epo_on_prem,Trellix ePO On-Prem,no,syslog/file + API/cloud,"audit, compliance_history, device_event, dlp_incident, event, product_event, system, threat_event, web_control",9,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,trendmicro,TrendAI Deep Security,no,syslog/file,deep_security,1,"network, edr_xdr, security, siem",override
+Core,EDR / XDR / Endpoint,trend_micro_vision_one,TrendAI Vision One,no,API/cloud,"alert, audit, detection, endpoint_activity, network_activity, telemetry",6,"security, edr_xdr, siem, network, network_security",override
+Core,EDR / XDR / Endpoint,carbon_black_cloud,VMware Carbon Black Cloud,no,API/cloud,"alert_v7, asset_vulnerability_summary, audit, endpoint_event, watchlist_hit",8,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,carbonblack_edr,VMware Carbon Black EDR,no,syslog/file + API/cloud,log,1,"security, edr_xdr",category:edr_xdr
+Core,EDR / XDR / Endpoint,withsecure_elements,WithSecure Elements,no,API/cloud,"incidents, security_events",2,"security, edr_xdr",category:edr_xdr
+Core,Identity & Access,1password,1Password,no,API/cloud,"audit_events, item_usages, signin_attempts",3,"security, credential_management",category:credential_management
+Core,Identity & Access,entityanalytics_ad,Active Directory Entity Analytics,no,API/cloud,entity,4,"security, advanced_analytics_ueba",override
+Core,Identity & Access,admin_by_request_epm,Admin By Request EPM,no,API/cloud,"auditlog, events",2,"security, iam, credential_management",override
+Core,Identity & Access,auth0,Auth0,no,API/cloud,logs,10,"security, iam",category:iam
+Core,Identity & Access,authentik,authentik,no,API/cloud,"event, group, user",3,"security, iam",category:iam
+Core,Identity & Access,beyondinsight_password_safe,BeyondInsight and Password Safe,no,API/cloud,"asset, managedaccount, managedsystem, session, useraudit",7,"security, credential_management, iam",category:iam
+Core,Identity & Access,beyondtrust_epm,BeyondTrust EPM,no,API/cloud,"audit, event",2,security,override
+Core,Identity & Access,beyondtrust_isi,BeyondTrust ISI,no,API/cloud,incident,1,security,override
+Core,Identity & Access,beyondtrust_pra,BeyondTrust PRA,no,API/cloud,access_session,1,"security, iam, network_security",override
+Core,Identity & Access,bitwarden,Bitwarden,no,API/cloud,"collection, event, group, member, policy",5,"security, credential_management",category:credential_management
+Core,Identity & Access,hid_bravura_monitor,Bravura Monitor,no,syslog/file + API/cloud,"log, winlog",2,"security, iam",category:iam
+Core,Identity & Access,cisco_duo,Cisco Duo,no,API/cloud,"activity, admin, auth, offline_enrollment, summary, telephony, telephony_v2, trust_monitor, user",13,"security, iam",category:iam
+Core,Identity & Access,cisco_ise,Cisco ISE,no,syslog/file,log,19,"security, network, iam",override
+Core,Identity & Access,cyberark_epm,CyberArk EPM,no,API/cloud,"admin_audit, aggregated_event, policyaudit_aggregated_event, policyaudit_raw_event, raw_event",5,security,override
+Core,Identity & Access,cyberarkpas,CyberArk Privileged Access Security,no,syslog/file,"audit, monitor",78,"security, iam",category:iam
+Core,Identity & Access,cyberark_pta,Cyberark Privileged Threat Analytics,no,syslog/file,events,3,"security, iam",category:iam
+Core,Identity & Access,doppler,Doppler,no,API/cloud,"activity, secret_read",2,"security, iam, credential_management",category:iam
+Core,Identity & Access,entro,Entro,no,API/cloud,audit,1,"cloud, security",override
+Core,Identity & Access,forescout,Forescout,no,syslog/file,"event, host",2,security,override
+Core,Identity & Access,forgerock,ForgeRock,no,API/cloud,"am_access, am_activity, am_authentication, am_config, am_core, idm_access, idm_activity, idm_authentication, idm_config, idm_core, idm_sync",11,security,override
+Core,Identity & Access,hashicorp_vault,Hashicorp Vault,no,syslog/file,"audit, log",3,"security, iam",category:iam
+Core,Identity & Access,jumpcloud,JumpCloud,no,API/cloud,events,1,"cloud, security",override
+Core,Identity & Access,keeper_security_siem_integration,Keeper Security,no,,audit,1,"security, authentication, custom",override
+Core,Identity & Access,keycloak,Keycloak,no,syslog/file,log,2,"security, iam",category:iam
+Core,Identity & Access,kolide,Kolide,no,API/cloud,"audit, auth, deprovisioned_person, device, device_check, issues, osquery_result, osquery_status, people, request, webhook",19,"security, iam",override
+Core,Identity & Access,lastpass,LastPass,no,API/cloud,"detailed_shared_folder, event_report, user",3,"security, credential_management",category:credential_management
+Core,Identity & Access,lumos,Lumos,no,API/cloud,activity_logs,1,security,override
+Core,Identity & Access,entityanalytics_entra_id,Microsoft Entra ID Entity Analytics,no,API/cloud,entity,2,"azure, cloud, security, advanced_analytics_ueba",override
+Core,Identity & Access,okta,Okta,no,API/cloud,system,4,"security, iam",category:iam
+Core,Identity & Access,entityanalytics_okta,Okta Entity Analytics,no,API/cloud,entity,2,"security, advanced_analytics_ueba",override
+Core,Identity & Access,ping_directory,PingDirectory,no,syslog/file + API/cloud,"audit, group, http_access, ldap_access, user",5,"security, authentication, iam",category:iam
+Core,Identity & Access,ping_federate,PingFederate,no,syslog/file,"admin, audit",2,"security, authentication, iam",category:iam
+Core,Identity & Access,ping_one,PingOne,no,API/cloud,audit,1,"security, iam",category:iam
+Core,Identity & Access,pps,Pleasant Password Server,no,syslog/file,log,2,"custom, productivity, security",override
+Core,Identity & Access,sailpoint_identity_sc,Sailpoint Identity Security Cloud,no,API/cloud,"events, identities, machine_identities",8,"security, iam",category:iam
+Core,Identity & Access,teleport,Teleport,no,syslog/file,audit,2,"monitoring, network, observability, security",override
+Core,Identity & Access,thycotic_ss,Thycotic Secret Server,no,syslog/file,logs,1,"security, credential_management",category:credential_management
+Core,Email Security,abnormal_security,Abnormal AI,no,API/cloud,"ai_security_mailbox, ai_security_mailbox_not_analyzed, audit, case, threat, vendor_case",6,"security, email_security, threat_intel",override
+Core,Email Security,checkpoint_email,Check Point Harmony Email & Collaboration,no,API/cloud,event,1,"security, email_security",category:email_security
+Core,Email Security,cisco_secure_email_gateway,Cisco Secure Email Gateway,no,syslog/file,log,11,"security, network, email_security",category:email_security
+Core,Email Security,fortinet_fortimail,Fortinet FortiMail,no,syslog/file,log,6,"security, email_security",category:email_security
+Core,Email Security,ironscales,IRONSCALES,no,API/cloud,incident,1,security,override
+Core,Email Security,microsoft_exchange_online_message_trace,Microsoft Exchange Online Message Trace,no,syslog/file + API/cloud,log,1,"security, email_security",category:email_security
+Core,Email Security,microsoft_exchange_server,Microsoft Exchange Server,no,syslog/file,"httpproxy, imap4_pop3, messagetracking, smtp",4,"security, email_security",override
+Core,Email Security,mimecast,Mimecast,no,API/cloud,"archive_search_logs, audit_events, cloud_integrated_logs, dlp_logs, message_release_logs, siem_logs, threat_intel_malware_customer, threat_intel_malware_grid, ttp_ap_logs, ttp_ip_logs, ttp_url_logs",13,"security, email_security",category:email_security
+Core,Email Security,proofpoint_365totalprotection,Proofpoint 365 Total Protection,no,API/cloud,email,3,"security, email_security",category:email_security
+Core,Email Security,proofpoint_essentials,Proofpoint Essentials,no,API/cloud,threat,1,security,override
+Core,Email Security,proofpoint_on_demand,Proofpoint On Demand,no,API/cloud,"audit, mail, message",3,security,override
+Core,Email Security,proofpoint_tap,Proofpoint TAP,no,API/cloud,"clicks_blocked, clicks_permitted, message_blocked, message_delivered",4,"security, email_security",category:email_security
+Core,Email Security,sublime_security,Sublime Security,no,API/cloud,"audit, email_message, message_event",3,"security, email_security",category:email_security
+Core,Web Proxy / SWG / SASE,bluecoat,Blue Coat Director Logs (Deprecated),yes,syslog/file,director,1,"network, security, proxy_security",override
+Core,Web Proxy / SWG / SASE,proxysg,Broadcom ProxySG,no,syslog/file,log,4,"network, security",override
+Core,Web Proxy / SWG / SASE,forcepoint_web,Forcepoint Web Security,no,syslog/file,logs,1,"network, security",override
+Core,Web Proxy / SWG / SASE,fortinet_fortiproxy,Fortinet FortiProxy,no,syslog/file,log,1,"network, observability, proxy_security, security, web",override
+Core,Web Proxy / SWG / SASE,island_browser,Island Browser,no,API/cloud,"admin_actions, audit, compromised_credential, device, siem_event, system_event, user",9,security,override
+Core,Web Proxy / SWG / SASE,menlo,Menlo Security,no,API/cloud,"dlp, web",3,"monitoring, network, observability, security",override
+Core,Web Proxy / SWG / SASE,netskope,Netskope,no,syslog/file + API/cloud,"alerts, alerts_events_v2, alerts_v2, events, events_v2, transaction",7,"security, network",override
+Core,Web Proxy / SWG / SASE,prisma_access,Palo Alto Prisma Access,no,syslog/file,event,2,"security, network",override
+Core,Web Proxy / SWG / SASE,squid,Squid Proxy,no,syslog/file,log,2,"observability, network, security, proxy_security, web",override
+Core,Web Proxy / SWG / SASE,zscaler_zia,Zscaler Internet Access,no,syslog/file + API/cloud,"alerts, audit, dns, email_dlp, endpoint_dlp, firewall, saas_security, saas_security_activity, sandbox_report, sandbox_verdict, tunnel, web",19,"security, network, siem",override
+Core,DNS / DDI,cisco_umbrella,Cisco Umbrella,no,API/cloud,log,7,"network, security, dns_security",category:dns_security
+Core,DNS / DDI,coredns,CoreDNS,no,syslog/file + API/cloud,log,3,observability,override
+Core,DNS / DDI,efficient_ip,EfficientIP DDI Logging,no,syslog/file,log,7,"custom, network, monitoring, security",override
+Core,DNS / DDI,infoblox_bloxone_ddi,Infoblox BloxOne DDI,no,API/cloud,"dhcp_lease, dns_config, dns_data",3,"security, network, dns_security",category:dns_security
+Core,DNS / DDI,infoblox_nios,Infoblox NIOS,no,syslog/file,log,3,"security, network, dns_security",category:dns_security
+Core,DNS / DDI,infoblox_threat_defense,Infoblox Threat Defense,no,syslog/file,event,7,security,override
+Core,DNS / DDI,microsoft_dhcp,Microsoft DHCP,no,syslog/file,log,2,"security, network",override
+Core,DNS / DDI,microsoft_dnsserver,Microsoft DNS Server,no,API/cloud,"analytical, audit",2,"network, security",override
+Core,WAF / CDN,akamai,Akamai,no,API/cloud,siem,1,"security, cdn_security, opentelemetry",override
+Core,WAF / CDN,azure_frontdoor,Azure Frontdoor,no,API/cloud,"access, health_probe, waf",3,"azure, cloud, network, observability, security, web",override
+Core,WAF / CDN,barracuda,Barracuda Web Application Firewall,no,syslog/file,waf,5,"network, security, web_application_firewall",category:web_application_firewall
+Core,WAF / CDN,citrix_waf,Citrix Web App Firewall,no,syslog/file,log,3,"network, security, web_application_firewall",category:web_application_firewall
+Core,WAF / CDN,cloudflare,Cloudflare,no,API/cloud,"audit, logpull",2,"security, network, cdn_security",category:cdn_security
+Core,WAF / CDN,cloudflare_logpush,Cloudflare Logpush,no,API/cloud,"access_request, audit, audit_logs_v2, casb, device_posture, dex_application_tests, dex_device_state_events, dlp_forensic_copies, dns, dns_firewall, email_security_alerts, firewall_event, gateway_dns, gateway_http, gateway_network, http_request, magic_ids, nel_report, network_analytics, network_session, page_shield_events, sinkhole_http, spectrum_event, ssh_logs, warp_config_changes, warp_toggle_changes, workers_trace, zaraz_events",28,"security, network, cdn_security",category:cdn_security
+Core,WAF / CDN,f5_bigip,F5 BIG-IP,no,syslog/file + API/cloud,log,9,security,override
+Core,WAF / CDN,imperva,Imperva,no,syslog/file,securesphere,1,"network, security",override
+Core,WAF / CDN,imperva_cloud_waf,Imperva Cloud WAF,no,API/cloud,event,1,security,override
+Core,WAF / CDN,modsecurity,ModSecurity Audit,no,syslog/file,auditlog,2,"security, network, web_application_firewall",category:web_application_firewall
+Core,VPN / Remote Access,pulse_connect_secure,Pulse Connect Secure,no,syslog/file,log,4,"vpn_security, security",category:vpn
+Core,VPN / Remote Access,zscaler_zpa,Zscaler Private Access,no,syslog/file,"app_connector_status, app_protection, audit, browser_access, microsegmentation_flow, private_cloud_controller_status, private_service_edge_status, user_activity, user_status",14,"security, network, vpn_security, siem",override
+Core,OS & Host Logs,auditd,Auditd Logs,no,API/cloud,log,7,"security, auditd",category:auditd
+Core,OS & Host Logs,auditd_manager,Auditd Manager,no,API/cloud,auditd,10,"security, auditd",category:auditd
+Core,OS & Host Logs,fim,File Integrity Monitoring,no,API/cloud,event,1,security,override
+Core,OS & Host Logs,jamf_compliance_reporter,Jamf Compliance Reporter,no,syslog/file + API/cloud,log,3,security,override
+Core,OS & Host Logs,macos,macOS Security Events,no,API/cloud,"advanced_monitoring, authentication, file_read_write, network_activity, process_execution_monitoring, system_change, user_and_account_management",7,security,override
+Core,OS & Host Logs,osquery,Osquery Logs,no,syslog/file,result,1,security,override
+Core,OS & Host Logs,sysmon_linux,Sysmon for Linux,no,syslog/file,log,1,"os_system, security",override
+Core,OS & Host Logs,system,System,no,syslog/file + API/cloud,"auth, security, syslog, system",196,"os_system, monitoring, observability",override
+Core,OS & Host Logs,system_audit,System Audit,no,API/cloud,package,2,"custom, os_system",override
+Core,OS & Host Logs,windows,Windows,no,API/cloud,"applocker_exe_and_dll, applocker_msi_and_script, applocker_packaged_app_deployment, applocker_packaged_app_execution, forwarded, powershell, powershell_operational, sysmon_operational, windows_defender",122,"os_system, security, observability",override
+Core,Cloud Platform Audit,amazon_security_lake,Amazon Security Lake,no,API/cloud,event,8,"aws, security, siem",override
+Core,Cloud Platform Audit,aws,AWS,no,API/cloud,"apigateway_logs, cloudfront_logs, cloudtrail, cloudwatch_logs, config, ec2_logs, ec2_metrics, eks_audit, elb_logs, emr_logs, firewall_logs, guardduty, inspector, lambda_logs, rds, route53_public_logs, route53_resolver_logs, s3access, securityhub_findings, securityhub_findings_full_posture, securityhub_insights, sqs, vpcflow, waf",170,"aws, cloud, observability, security, containers, network, datastore",override
+Core,Cloud Platform Audit,azure,Azure Logs,no,API/cloud,"aadgraphactivitylogs, activitylogs, application_gateway, auditlogs, eventhub, events, firewall_logs, graphactivitylogs, identity_protection, platformlogs, provisioning, signinlogs, springcloudlogs",79,"cloud, azure, observability, security",override
+Core,Cloud Platform Audit,azure_network_watcher_nsg,Azure Network Watcher NSG,no,API/cloud,log,1,"cloud, azure, security",override
+Core,Cloud Platform Audit,azure_network_watcher_vnet,Azure Network Watcher VNet,no,API/cloud,log,1,"cloud, azure, security",override
+Core,Cloud Platform Audit,gcp,Google Cloud Platform,no,API/cloud,"audit, billing, compute, dns, firewall, loadbalancing_logs, vpcflow",18,"google_cloud, cloud, observability, containers, datastore, network, security",override
+Core,Cloud Platform Audit,lyve_cloud,Lyve Cloud,no,API/cloud,audit,1,security,override
+Core,Cloud Platform Audit,tencent_cloud,Tencent Cloud,no,API/cloud,"audit, clb, cos, scf",4,"security, iam, cloud, observability",override
+Core,M365 / SaaS Audit,atlassian_bitbucket,Atlassian Bitbucket,no,syslog/file + API/cloud,audit,3,"security, productivity_security",category:productivity_security
+Core,M365 / SaaS Audit,atlassian_cloud,Atlassian Cloud,no,API/cloud,audit,12,"security, productivity_security",category:productivity_security
+Core,M365 / SaaS Audit,atlassian_confluence,Atlassian Confluence,no,syslog/file + API/cloud,audit,5,"security, productivity_security",category:productivity_security
+Core,M365 / SaaS Audit,atlassian_jira,Atlassian Jira,no,syslog/file + API/cloud,audit,4,"security, productivity_security",category:productivity_security
+Core,M365 / SaaS Audit,backstage,Backstage,no,syslog/file,logs,3,"observability, security, web",override
+Core,M365 / SaaS Audit,box_events,Box Events,no,API/cloud,events,15,"security, productivity_security",override
+Core,M365 / SaaS Audit,canva,Canva,no,API/cloud,audit,1,"security, productivity, iam",override
+Core,M365 / SaaS Audit,github,GitHub,no,API/cloud,"audit, code_scanning, dependabot, issues, members, secret_scanning, security_advisories, teams",12,"security, productivity_security",override
+Core,M365 / SaaS Audit,gitlab,GitLab,no,syslog/file,"api, application, audit, auth, pages, production, sidekiq",7,"productivity, productivity_security, security",override
+Core,M365 / SaaS Audit,google_workspace,Google Workspace,no,API/cloud,"access_transparency, admin, alert, calendar, chat, chrome, chromeos_devices, context_aware_access, data_studio, device, drive, gcp, gemini, gmail, gmail_reports, group_enterprise, group_inventory, groups, keep, login, meet, rules, saml, token, user_accounts, users, vault",66,"productivity, productivity_security, security",override
+Core,M365 / SaaS Audit,greenhouse,Greenhouse,no,API/cloud,audit,1,security,override
+Core,M365 / SaaS Audit,mattermost,Mattermost,no,syslog/file,audit,1,"security, productivity_security",override
+Core,M365 / SaaS Audit,o365,Microsoft Office 365,no,API/cloud,audit,27,"security, productivity_security, iam, observability",override
+Core,M365 / SaaS Audit,salesforce,Salesforce,no,API/cloud,"apex, aura_request, login, logout, setupaudittrail",8,"observability, crm",override
+Core,M365 / SaaS Audit,slack,Slack Logs,no,API/cloud,"audit, user",2,"productivity, security",override
+Core,M365 / SaaS Audit,workday,Workday,no,API/cloud,"activity, sign_on, user",3,security,override
+Core,M365 / SaaS Audit,zoom,Zoom,no,API/cloud,"activity, meeting_activity, operation, webhook",12,"security, productivity_security, observability",override
+Supporting,Container & K8s Security,tetragon,Cilium Tetragon,no,,log,2,"security, cloud, cloudsecurity_cdr, kubernetes, observability",override
+Supporting,Container & K8s Security,falco,Falco,no,syslog/file,alerts,2,"containers, kubernetes, monitoring, observability, security",override
+Supporting,Container & K8s Security,kubernetes,Kubernetes,no,syslog/file + API/cloud,"audit_logs, container_logs",4,"observability, containers, kubernetes",override
+Supporting,Container & K8s Security,openshell,NVIDIA OpenShell,no,syslog/file,ocsf,2,"security, containers, network_security",override
+Supporting,Container & K8s Security,sysdig,Sysdig,no,API/cloud,"alerts, cspm, event, vulnerability",4,"containers, kubernetes, monitoring, observability, security",override
+Supporting,Network Devices & Flow,cisco_aironet,Cisco Aironet,no,syslog/file,log,3,"security, network",list
+Supporting,Network Devices & Flow,cisco_ios,Cisco IOS,no,syslog/file,log,14,"network, security",list
+Supporting,Network Devices & Flow,cisco_meraki,Cisco Meraki,no,syslog/file + API/cloud,"events, log",7,"network, security, cloud",list
+Supporting,Network Devices & Flow,cisco_nexus,Cisco Nexus,no,syslog/file,log,3,"network, security",list
+Supporting,Network Devices & Flow,gigamon,Gigamon,no,syslog/file + API/cloud,ami,2,"custom, security, network, application_observability, observability",override
+Supporting,Network Devices & Flow,goflow2,GoFlow2 logs,no,syslog/file,sflow,1,network,list
+Supporting,Network Devices & Flow,hpe_aruba_cx,HPE Aruba CX,no,syslog/file,log,3,"config_management, network, security",list
+Supporting,Network Devices & Flow,juniper_junos,Juniper JunOS (Deprecated),yes,syslog/file,log,1,"network, security",override
+Supporting,Network Devices & Flow,netbox,NetBox,no,API/cloud,"devices, ips",2,"network, security, web",override
+Supporting,Network Devices & Flow,netflow,NetFlow Records,no,API/cloud,log,1,"network, security",list
+Supporting,Threat Intelligence,ti_abusech,abuse.ch,no,API/cloud,"ja3_fingerprints, malware, malwarebazaar, sslblacklist, threatfox, url, yaraify",15,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_otx,AlienVault OTX,no,API/cloud,"pulses_subscribed, threat",4,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_anomali,Anomali ThreatStream,no,API/cloud,"intelligence, threatstream",30,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_anyrun,ANY.RUN Threat Intelligence Feeds,no,API/cloud,ioc,3,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_cif3,Collective Intelligence Framework v3,no,API/cloud,feed,2,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_criminalip,Criminal IP,no,syslog/file + API/cloud,"fortigate, ip_report, ti_feed",14,"threat_intel, security",name
+Supporting,Threat Intelligence,ti_crowdstrike,CrowdStrike Falcon Intelligence,no,API/cloud,"intel, ioc",2,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_custom,Custom Threat Intelligence,no,syslog/file + API/cloud,indicator,9,"custom, security, threat_intel",name
+Supporting,Threat Intelligence,ti_cybersixgill,Cybersixgill,no,API/cloud,threat,1,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_cyware_intel_exchange,Cyware Intel Exchange,no,API/cloud,indicator,1,"security, threat_intel",name
+Supporting,Threat Intelligence,dataminr_pulse,Dataminr Pulse,no,API/cloud,alerts,4,"security, threat_intel",category:threat_intel
+Supporting,Threat Intelligence,ti_domaintools,DomainTools Feeds,no,API/cloud,"domaindiscovery_feed, domainhotlist_feed, domainrdap_feed, domainrisk_feed, nad_feed, nod_feed",6,"security, threat_intel",name
+Supporting,Threat Intelligence,doppel,Doppel,no,API/cloud,alerts,1,security,override
+Supporting,Threat Intelligence,ti_eclecticiq,EclecticIQ,no,API/cloud,threat,1,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_eset,ESET Threat Intelligence,no,API/cloud,"androidinfostealer, androidthreats, apt, botnet, cc, cryptoscam, domains, emailattachments, files, ip, phishingurl, ransomware, scamurl, url",14,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_flashpoint,Flashpoint,no,API/cloud,"alert, breach, indicator, sighting, vulnerability",5,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_google_threat_intelligence,Google Threat Intelligence,no,syslog/file + API/cloud,"cryptominer, first_stage_delivery_vectors, infostealer, ioc_stream, iot, linux, malicious_network_infrastructure, malware, mobile, osx, phishing, ransomware, threat_actor, trending, vulnerability, vulnerability_weaponization",16,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_greynoise,GreyNoise,no,API/cloud,ip,1,"threat_intel, security",name
+Supporting,Threat Intelligence,ti_honeylabs,HoneyLabs,no,API/cloud,"exploiter, malware_infrastructure",4,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_maltiverse,Maltiverse,no,API/cloud,indicator,1,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_mandiant_advantage,Mandiant Advantage,no,API/cloud,threat_intelligence,5,"threat_intel, security",name
+Supporting,Threat Intelligence,ti_misp,MISP,no,API/cloud,"threat, threat_attributes",4,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_opencti,OpenCTI,no,API/cloud,indicator,20,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_polyswarm,PolySwarm Threat Intelligence,no,API/cloud,scans,1,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_rapid7_threat_command,Rapid7 Threat Command,no,API/cloud,"alert, ioc, vulnerability",3,"security, threat_intel, vulnerability_management",name
+Supporting,Threat Intelligence,ti_recordedfuture,Recorded Future,no,syslog/file + API/cloud,"identity_detection, playbook_alert, threat, triggered_alert",11,"security, threat_intel",name
+Supporting,Threat Intelligence,socradar_alert,SOCRadar,no,API/cloud,incidents,1,"security, threat_intel",category:threat_intel
+Supporting,Threat Intelligence,ti_socradar_feeds,SOCRadar Threat Feeds,no,API/cloud,feed,5,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_socradar_taxii,SOCRadar Threat Intelligence (TAXII),no,API/cloud,indicator,8,"security, threat_intel",name
+Supporting,Threat Intelligence,spycloud,SpyCloud Enterprise Protection,no,API/cloud,"breach_catalog, breach_record, compass",3,security,override
+Supporting,Threat Intelligence,ti_strider,Strider Shield,no,API/cloud,indicator,1,security,override
+Supporting,Threat Intelligence,ti_threatconnect,ThreatConnect,no,API/cloud,indicator,2,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_threatq,ThreatQuotient,no,API/cloud,threat,2,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_ticura,Ticura,no,API/cloud,indicator,1,"security, threat_intel",name
+Supporting,Threat Intelligence,ti_whoisfreaks,WhoisFreaks,no,API/cloud,"nrd_with_whois, nrd_without_whois, threat_feed_malware, threat_feed_phishing, threat_feed_spam",36,"security, threat_intel",name
+Supporting,Threat Intelligence,zerofox,ZeroFox,no,API/cloud,alerts,1,"security, siem, threat_intel",override
+Supporting,Vulnerability & Asset,armis,Armis,no,API/cloud,"alert, device, vulnerability",4,"security, vulnerability_management, network_security",override
+Supporting,Vulnerability & Asset,axonius,Axonius,no,API/cloud,"adapter, alert_finding, application, compute, exposure, gateway, identity, incident, network, storage, ticket, user",37,"asset_inventory, datastore, iam, network, security, siem, ticketing, vulnerability_management",override
+Supporting,Vulnerability & Asset,bbot,BBOT (Bighuge BLS OSINT Tool),no,syslog/file + API/cloud,asm_intel,2,security,override
+Supporting,Vulnerability & Asset,bitsight,Bitsight,no,API/cloud,vulnerability,1,"custom, security",override
+Supporting,Vulnerability & Asset,blacklens,blacklens.io,no,API/cloud,alerts,1,"security, vulnerability_management",override
+Supporting,Vulnerability & Asset,cisa_kevs,CISA Known Exploited Vulnerabilities,no,API/cloud,vulnerability,2,"security, vulnerability_management",override
+Supporting,Vulnerability & Asset,contrast_security,Contrast Security,no,,"attack_event, incident, issue",10,security,override
+Supporting,Vulnerability & Asset,first_epss,First EPSS,no,API/cloud,vulnerability,1,"security, vulnerability_management",override
+Supporting,Vulnerability & Asset,google_scc,Google Security Command Center,no,API/cloud,"asset, audit, finding, source",4,"google_cloud, security, cloudsecurity_cdr, vulnerability_workflow, misconfiguration_workflow",category:vulnerability
+Supporting,Vulnerability & Asset,hackerone,HackerOne,no,API/cloud,report,1,"security, vulnerability_management",category:vulnerability
+Supporting,Vulnerability & Asset,iru,Iru,no,API/cloud,"audit, device",2,security,override
+Supporting,Vulnerability & Asset,jamf_pro,Jamf Pro,no,API/cloud,"access, change_management, events, inventory",28,"cloud, custom",override
+Supporting,Vulnerability & Asset,jupiter_one,JupiterOne,no,API/cloud,asset,1,security,override
+Supporting,Vulnerability & Asset,microsoft_intune,Microsoft Intune,no,API/cloud,"audit, managed_device",3,"security, azure",override
+Supporting,Vulnerability & Asset,prisma_cloud,Palo Alto Prisma Cloud,no,syslog/file + API/cloud,"alert, audit, host, host_profile, incident_audit, misconfiguration, vulnerability",7,"security, cloudsecurity_cdr, misconfiguration_workflow, vulnerability_workflow",category:vulnerability
+Supporting,Vulnerability & Asset,projectdiscovery,ProjectDiscovery Cloud Platform,no,API/cloud,vulnerability,8,"security, vulnerability_management",category:vulnerability
+Supporting,Vulnerability & Asset,qualys_gav,Qualys Global AssetView,no,API/cloud,asset,1,security,override
+Supporting,Vulnerability & Asset,qualys_vmdr,Qualys VMDR,no,API/cloud,"asset_host_detection, knowledge_base, user_activity",5,"security, vulnerability_management, vulnerability_workflow, cloudsecurity_cdr",override
+Supporting,Vulnerability & Asset,qualys_was,Qualys Web Application Scanning (WAS),no,API/cloud,vulnerability,3,"security, vulnerability_management",category:vulnerability
+Supporting,Vulnerability & Asset,rapid7_insightvm,Rapid7 InsightVM,no,API/cloud,"asset, asset_vulnerability, vulnerability",3,"security, vulnerability_management, vulnerability_workflow, cloudsecurity_cdr",override
+Supporting,Vulnerability & Asset,reconfirm,ReConfirm,no,API/cloud,vulnerability,8,"security, vulnerability_management",override
+Supporting,Vulnerability & Asset,cloud_security_posture,Security Posture Management,no,API/cloud,"findings, vulnerabilities",2,"security, cloudsecurity_cdr, misconfiguration_workflow, vulnerability_workflow, containers, observability, google_cloud, aws, cloud",category:vulnerability
+Supporting,Vulnerability & Asset,snyk,Snyk,no,API/cloud,"audit_logs, issues",2,"security, cloudsecurity_cdr, vulnerability_management",override
+Supporting,Vulnerability & Asset,tenable_sc,Tenable Security Center,no,API/cloud,"asset, plugin, vulnerability",4,"security, vulnerability_management, vulnerability_workflow, cloudsecurity_cdr",override
+Supporting,Vulnerability & Asset,tenable_io,Tenable Vulnerability Management,no,API/cloud,"asset, audit, plugin, scan, vulnerability",5,"security, vulnerability_management, vulnerability_workflow, cloudsecurity_cdr",override
+Supporting,Vulnerability & Asset,tychon,TYCHON Agentless,no,syslog/file,"arp, browser, ciphers, cmrs, coams, cpu, cve, epp, exposedservice, externaldevicecontrol, features, harddrive, hardware, host, networkadapter, softwareinventory, stig, systemcerts, volume",19,"security, config_management, vulnerability_management, siem, edr_xdr",override
+Supporting,Vulnerability & Asset,xm_cyber,XM Cyber,no,API/cloud,"audit_trail, device, entity_inventory, product, risk_score, vulnerability, vulnerability_instance",7,security,override
+Supporting,Cloud Security Posture,aws_securityhub,AWS Security Hub,no,API/cloud,finding,1,"aws, security, cloudsecurity_cdr, vulnerability_workflow",override
+Supporting,Cloud Security Posture,microsoft_defender_cloud,Microsoft Defender for Cloud,no,API/cloud,"assessment, event",2,"security, cloudsecurity_cdr, vulnerability_workflow, misconfiguration_workflow",override
+Supporting,Cloud Security Posture,upwind,Upwind,no,API/cloud,"configuration_findings, threat_detections, vulnerability_findings",3,"security, cloudsecurity_cdr",override
+Supporting,Cloud Security Posture,wiz,Wiz,no,API/cloud,"audit, cloud_configuration_finding, cloud_configuration_finding_full_posture, defend, defend_v2, issue, vulnerability",7,"security, cloudsecurity_cdr, vulnerability_workflow, misconfiguration_workflow, cloud, siem",override
+Supporting,SIEM / SOAR / Ticketing,elastic_security,Elastic Security,no,API/cloud,alert,1,"security, siem",category:siem
+Supporting,SIEM / SOAR / Ticketing,google_secops,Google SecOps,no,API/cloud,"alert, alert_v2",2,"google_cloud, security, siem",category:siem
+Supporting,SIEM / SOAR / Ticketing,ibm_qradar,IBM QRadar,no,API/cloud,offense,1,"security, siem",category:siem
+Supporting,SIEM / SOAR / Ticketing,microsoft_sentinel,Microsoft Sentinel,no,API/cloud,"alert, event, incident",3,"azure, security, siem",category:siem
+Supporting,SIEM / SOAR / Ticketing,servicenow,ServiceNow,no,API/cloud,event,4,security,override
+Supporting,SIEM / SOAR / Ticketing,splunk,Splunk,no,API/cloud,"alert, search",4,"security, siem",category:siem
+Supporting,SIEM / SOAR / Ticketing,swimlane,Swimlane Turbine,no,syslog/file + API/cloud,"audit_logs, swimlane_api, tenant_api, turbine_api",4,security,override
+Supporting,SIEM / SOAR / Ticketing,tines,Tines,no,API/cloud,"audit_logs, time_saved",2,"cloud, security",override
+Supporting,Data Security / DLP,cyera,Cyera,no,API/cloud,"audit, classification, datastore, event, issue",5,security,override
+Supporting,Data Security / DLP,digital_guardian,Digital Guardian,no,API/cloud,arc,1,"security, network",override
+Supporting,Data Security / DLP,proofpoint_itm,Proofpoint ITM,no,API/cloud,report,1,security,override
+Supporting,Data Security / DLP,rubrik,Rubrik RSC Metrics,no,API/cloud,"drives, filesets, global_cluster_performance, managed_volumes, monitoring_jobs, mssql_databases, node_statistics, physical_hosts, sla_domains, tasks, unmanaged_objects, virtual_machines",12,observability,override
+Supporting,Data Security / DLP,varonis,Varonis,no,syslog/file,logs,1,"security, siem",override
+Supporting,Data Security / DLP,veeam,Veeam,no,syslog/file,event,17,security,override
+Supporting,OT / IoT Security,claroty_ctd,Claroty CTD,no,syslog/file + API/cloud,"asset, baseline, event",3,security,override
+Supporting,OT / IoT Security,claroty_xdome,Claroty xDome,no,API/cloud,"alert, event, vulnerability",3,"security, vulnerability_management",override
+Supporting,OT / IoT Security,nozomi_networks,Nozomi Networks,no,API/cloud,"alert, asset, audit, health, node, node_cve, session, variable",8,"security, network",override
+Supporting,OT / IoT Security,tenable_ot_security,Tenable OT Security,no,API/cloud,"assets, events, system_log",3,security,override
+Supporting,Database Audit,microsoft_sqlserver,Microsoft SQL Server,no,syslog/file + API/cloud,"audit, log, performance",3,"database_security, security, observability",override
+Supporting,Database Audit,mongodb_atlas,MongoDB Atlas,no,API/cloud,"alert, disk, hardware, mongod_audit, mongod_database, organization, process, project",8,"cloud, datastore, observability, database_security, security",override
+Supporting,Database Audit,mysql_enterprise,MySQL Enterprise (Audit Logs),no,syslog/file,audit,1,"security, observability, datastore, database_security",override
+Supporting,Database Audit,oracle,Oracle,no,syslog/file,database_audit,1,"observability, datastore, database_security, security",override
+Supporting,Database Audit,snowflake,Snowflake,no,API/cloud,"access_history, data_transfer_history, events, external_access_history, grants_to_users, login_history, query_history, sessions, stages",25,"security, cloud, datastore",override
+Supporting,Web Server & Load Balancer,apache,Apache HTTP Server,no,syslog/file,"access, error",9,"web, observability",list
+Supporting,Web Server & Load Balancer,apache_tomcat,Apache Tomcat,no,syslog/file + API/cloud,"access, cache, catalina, connection_pool, localhost, memory, request, session, thread_pool",12,"web, observability, application_observability",list
+Supporting,Web Server & Load Balancer,azure_app_service,Azure App Service,no,API/cloud,app_service_logs,6,"azure, cloud, observability, security",override
+Supporting,Web Server & Load Balancer,citrix_adc,Citrix ADC,no,syslog/file + API/cloud,"interface, lbvserver, log, service, system, vpn",16,"observability, network",override
+Supporting,Web Server & Load Balancer,envoyproxy,Envoyproxy,no,syslog/file,log,1,observability,list
+Supporting,Web Server & Load Balancer,haproxy,HAProxy,no,syslog/file,log,7,"load_balancer, observability",list
+Supporting,Web Server & Load Balancer,iis,IIS,no,syslog/file,"access, error",12,"web, observability",list
+Supporting,Web Server & Load Balancer,nginx,Nginx (ECS),no,syslog/file,"access, error",4,"web, observability",list
+Supporting,Web Server & Load Balancer,nginx_ingress_controller,Nginx Ingress Controller (Kubernetes),no,syslog/file,"access, error",3,"observability, containers, kubernetes",list
+Supporting,Web Server & Load Balancer,oracle_weblogic,Oracle WebLogic,no,syslog/file,"access, admin_server, domain, managed_server",4,"web, observability",list
+Supporting,Web Server & Load Balancer,tomcat,Tomcat NetWitness Logs (Deprecated),yes,syslog/file,log,1,"web, observability, application_observability",list
+Supporting,Web Server & Load Balancer,traefik,Traefik,no,syslog/file,access,2,"observability, web, load_balancer, network",list
+Supporting,Web Server & Load Balancer,websphere_application_server,WebSphere Application Server,no,API/cloud,"jdbc, servlet, session_manager, threadpool",4,"websphere, observability, application_observability",list
+Supporting,AI / LLM Usage,aws_bedrock,Amazon Bedrock,no,API/cloud,invocation,2,"aws, cloud, observability, security",override
+Supporting,AI / LLM Usage,aws_bedrock_agentcore,Amazon Bedrock AgentCore,no,API/cloud,"code_interpreter_application_logs, gateway_application_logs, memory_application_logs, runtime_application_logs, runtime_logs",13,"aws, cloud, observability",override
+Supporting,AI / LLM Usage,anthropic,Anthropic,no,API/cloud,audit,1,"security, observability",override
+Supporting,AI / LLM Usage,azure_openai,Azure OpenAI,no,API/cloud,"logs, metrics",4,"azure, cloud, observability, security",override
+Supporting,AI / LLM Usage,claude_code,Claude Code,no,API/cloud,"events, traces",21,"security, opentelemetry",override
+Supporting,AI / LLM Usage,claude_cowork,Claude Cowork,no,API/cloud,events,8,"security, opentelemetry",override
+Supporting,AI / LLM Usage,cursor,Cursor,no,API/cloud,audit,2,"security, productivity",override
+Supporting,AI / LLM Usage,gcp_vertexai,GCP Vertex AI,no,API/cloud,auditlogs,2,"cloud, google_cloud, observability",override
+Supporting,AI / LLM Usage,hiperai,HiperAI SecureAI,no,API/cloud,events,15,security,override
+Supporting,AI / LLM Usage,lite_llm,LiteLLM,no,API/cloud,"audit, spend_tracking",2,"security, network_security",override
+Supporting,AI / LLM Usage,azure_ai_foundry,Microsoft Foundry,no,API/cloud,"logs, metrics",4,"azure, cloud, observability, security",override
+Supporting,AI / LLM Usage,openai,OpenAI,no,API/cloud,"audit, rate_limits",3,"observability, monitoring, security",override
+Supporting,AI / LLM Usage,openai_chatgpt_enterprise,OpenAI ChatGPT Enterprise,no,API/cloud,"app_auth_log, app_log, audit_log, auth_log, codex_log, codex_security_log, conversation_message, custom_agents_log",8,"security, observability",override
+Supporting,Generic (CEF/Syslog),cef,Common Event Format (CEF),no,syslog/file,log,8,"security, custom, network_security",override
+Supporting,Generic (CEF/Syslog),syslog_router,Syslog Router,no,syslog/file,log,1,custom,override
+Supporting,Other Security,anduril_lattice,Anduril Lattice,no,API/cloud,entity,6,security,override
+Supporting,Other Security,qnap_nas,QNAP NAS,no,syslog/file,log,2,security,override
+Non-security,Non-security (Observability),activemq,ActiveMQ,no,syslog/file + API/cloud,"audit, broker, log, queue, topic",5,"message_queue, observability, monitoring, infrastructure",default
+Non-security,Non-security (Observability),awsfirehose,Amazon Data Firehose,no,,"logs, metrics",16,"cloud, observability, aws",default
+Non-security,Non-security (Observability),aws_mq,Amazon MQ,no,API/cloud,"activemq_audit_logs, activemq_general_logs, rabbitmq_general_logs",3,"aws, cloud, message_queue, observability",default
+Non-security,Non-security (Observability),anthropic_metrics,Anthropic Metrics,no,API/cloud,"cost, rate_limit, usage",3,"observability, monitoring",default
+Non-security,Non-security (Observability),aws_billing,AWS Cost and Usage Report (CUR 2.0),no,API/cloud,cur,1,"aws, cloud, observability",default
+Non-security,Non-security (Observability),azure_functions,Azure Functions,no,API/cloud,functionapplogs,3,"azure, cloud, observability",default
+Non-security,Non-security (Observability),azure_metrics,Azure Resource Metrics,no,API/cloud,"compute_vm, compute_vm_scaleset, container_instance, container_service",4,"cloud, observability, azure, custom, containers, datastore",default
+Non-security,Non-security (Observability),cassandra,Cassandra,no,syslog/file,log,1,"datastore, observability",default
+Non-security,Non-security (Observability),ceph,Ceph,no,API/cloud,"cluster_disk, cluster_health, cluster_status, osd_performance, osd_pool_stats, osd_tree, pool_disk",9,"datastore, os_system, observability",override
+Non-security,Non-security (Observability),chargeback,Chargeback,no,API/cloud,"billing, lookup, node_stats, usage",12,cloud,default
+Non-security,Non-security (Observability),chargeback_serverless,Chargeback Serverless,no,API/cloud,"billing, usage",2,"cloud, custom",default
+Non-security,Non-security (Observability),cisco_meraki_metrics,Cisco Meraki Metrics,no,API/cloud,device_health,1,"network, observability, security",override
+Non-security,Non-security (Observability),couchbase,Couchbase,no,API/cloud,"bucket, cache, cbl_replication, cluster, database_stats, miscellaneous, node, query_index, resource, xdcr",10,"datastore, observability",default
+Non-security,Non-security (Observability),couchdb,CouchDB,no,API/cloud,server,1,"datastore, observability",default
+Non-security,Non-security (Observability),elastic_agent,Elastic Agent,no,,"elastic_agent_logs, status_change_logs",5,elastic_stack,default
+Non-security,Non-security (Observability),ece,Elastic Cloud Enterprise,no,syslog/file,adminconsole,1,elastic_stack,default
+Non-security,Non-security (Observability),elastic_govcloud,Elastic GovCloud,no,,org_audit,6,"cloud, security",override
+Non-security,Non-security (Observability),agentless_hello_world,Elastic Managed Hello World,no,API/cloud,"generic, mock_counter",2,observability,default
+Non-security,Non-security (Observability),elastic_package_registry,Elastic Package Registry,no,,metrics,3,elastic_stack,default
+Non-security,Non-security (Observability),elasticsearch,Elasticsearch,no,syslog/file,"audit, deprecation, gc, querylog, server, slowlog",8,"elastic_stack, datastore",default
+Non-security,Non-security (Observability),ess_billing,Elasticsearch Service Billing,no,API/cloud,billing,1,cloud,default
+Non-security,Non-security (Observability),evcc,evcc,no,API/cloud,"loadpoint, log, site",6,"custom, monitoring",default
+Non-security,Non-security (Observability),gdacs,GDACS Disaster Alerts,no,API/cloud,events,1,custom,default
+Non-security,Non-security (Observability),golang,Golang,no,API/cloud,"expvar, heap",2,observability,default
+Non-security,Non-security (Observability),grafana,Grafana,no,syslog/file + API/cloud,"logs, metrics",5,"observability, monitoring",default
+Non-security,Non-security (Observability),hadoop,Hadoop,no,API/cloud,"application, cluster, datanode, namenode, node_manager",5,"datastore, observability, big_data",default
+Non-security,Non-security (Observability),ibmmq,IBM MQ,no,syslog/file + API/cloud,"errorlog, qmgr",4,"message_queue, observability",default
+Non-security,Non-security (Observability),istio,Istio,no,syslog/file,access_logs,3,"observability, network, containers, kubernetes",override
+Non-security,Non-security (Observability),kafka,Kafka,no,syslog/file,log,9,"stream_processing, observability",default
+Non-security,Non-security (Observability),kibana,Kibana,no,syslog/file,"audit, log",2,elastic_stack,default
+Non-security,Non-security (Observability),logstash,Logstash,no,syslog/file,"log, slowlog",4,"observability, elastic_stack",default
+Non-security,Non-security (Observability),o365_metrics,Microsoft Office 365 Metrics,no,API/cloud,"active_users_services_user_counts, app_registrations, groups_activity_group_detail, mailbox_usage_detail, mailbox_usage_quota_status, onedrive_usage_account_counts, onedrive_usage_account_detail, onedrive_usage_file_counts, onedrive_usage_storage, outlook_activity, outlook_app_usage_version_counts, service_health, sharepoint_site_usage_detail, sharepoint_site_usage_storage, subscriptions, teams_call_quality, teams_device_usage_user_counts, teams_user_activity_user_counts, teams_user_activity_user_detail, viva_engage_device_usage_user_counts, viva_engage_groups_activity_group_detail",21,"observability, security",override
+Non-security,Non-security (Observability),miniflux,Miniflux RSS reader,no,API/cloud,feed_entry,1,"observability, web",default
+Non-security,Non-security (Observability),mongodb,MongoDB,no,syslog/file,log,2,"datastore, observability",default
+Non-security,Non-security (Observability),mosquitto,Mosquitto,no,syslog/file,log,5,"message_queue, observability",default
+Non-security,Non-security (Observability),mysql,MySQL,no,syslog/file + API/cloud,"error, replica_status, slowlog",19,"datastore, observability",default
+Non-security,Non-security (Observability),nagios_xi,Nagios XI,no,API/cloud,"events, host, service",3,"observability, monitoring",default
+Non-security,Non-security (Observability),nats,NATS,no,syslog/file,log,1,"observability, message_queue, stream_processing",default
+Non-security,Non-security (Observability),panw_metrics,Palo Alto Networks Metrics,no,API/cloud,system,1,"network, security, observability, network_security",override
+Non-security,Non-security (Observability),php_fpm,PHP-FPM,no,API/cloud,"pool, process",2,"observability, process_manager",default
+Non-security,Non-security (Observability),platform_observability,Platform Observability,no,syslog/file,"kibana_audit, kibana_log",2,"elastic_stack, monitoring, observability",default
+Non-security,Non-security (Observability),postgresql,PostgreSQL,no,syslog/file,log,23,"datastore, observability",default
+Non-security,Non-security (Observability),rabbitmq,RabbitMQ Logs and Metrics,no,syslog/file,log,1,"message_queue, observability",default
+Non-security,Non-security (Observability),redis,Redis,no,syslog/file,log,5,"datastore, observability",default
+Non-security,Non-security (Observability),spring_boot,Spring Boot,no,API/cloud,"audit_events, gc, http_trace",5,"observability, java_observability",default
+Non-security,Non-security (Observability),stan,STAN,no,syslog/file,log,1,"observability, stream_processing",default
+Non-security,Non-security (Observability),vsphere,VMware vSphere,no,syslog/file + API/cloud,"cluster, datastore, datastorecluster, host, log, network, resourcepool, virtualmachine",8,"observability, virtualization, cloud",default

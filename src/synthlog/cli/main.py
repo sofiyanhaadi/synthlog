@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from synthlog.cli.catalog import catalog_app
 from synthlog.cli.doctor import doctor
 from synthlog.cli.env import env_app
 from synthlog.cli.fire import fire
@@ -13,6 +14,7 @@ from synthlog.cli.replay import replay
 from synthlog.cli.run import run
 from synthlog.cli.samples import samples_app
 from synthlog.cli.scenario import scenario_app
+from synthlog.cli.skill import skill_app
 from synthlog.cli.workspace import workspace_app
 from synthlog.services import schema as schema_service
 from synthlog.services import system
@@ -23,6 +25,8 @@ app.add_typer(samples_app, name="samples")
 app.add_typer(profile_app, name="profile")
 app.add_typer(env_app, name="env")
 app.add_typer(scenario_app, name="scenario")
+app.add_typer(catalog_app, name="catalog")
+app.add_typer(skill_app, name="skill")
 app.command("fire")(fire)
 app.command("replay")(replay)
 app.command("run")(run)

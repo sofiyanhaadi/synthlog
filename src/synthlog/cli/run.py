@@ -7,7 +7,7 @@ import typer
 from synthlog.cli.fire import OUT_HELP
 from synthlog.cli.output import run_service
 from synthlog.models.fire import synthetic_summary
-from synthlog.models.run import RunResult
+from synthlog.models.run import RunDryRun, RunResult
 from synthlog.services import run as service
 
 
@@ -34,6 +34,27 @@ def _text(result: RunResult) -> str:
     lines += [f"warning: {w}" for w in result.warnings]
     if result.interrupted:
         lines.append("interrupted: stopped with Ctrl+C")
+    return "\n".join(lines)
+
+
+def _dry_text(result: RunDryRun) -> str:
+    name = f" (@{result.target_name})" if result.target_name else ""
+    lines = [
+        "dry run: nothing was sent or written",
+        f"scenario: {result.scenario} (mode {result.mode}, seed {result.seed})",
+        f"environment: {result.environment}",
+    ]
+    if result.speed is not None:
+        lines.append(f"speed: {result.speed:g}x, t0: {result.t0}")
+        lines.append(f"wall duration: {result.wall_duration}")
+    lines.append(f"target: {result.target}{name}")
+    lines.append(f"events: {result.events}")
+    lines += [f"  {n}: {c}" for n, c in result.by_device.items()]
+    lines.append("labels: " + ", ".join(f"{k} {v}" for k, v in result.by_label.items()))
+    lines += [f"warning: {w}" for w in result.warnings]
+    for device, shown in result.samples.items():
+        lines.append(f"samples {device} ({len(shown)}):")
+        lines += [f"  {line}" for line in shown]
     return "\n".join(lines)
 
 
@@ -80,6 +101,13 @@ def run(
     allow_draft: bool = typer.Option(
         False, "--allow-draft", help="Also use profiles that are not approved."
     ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Render the scenario as a real run would and show the plan and sample lines; "
+        "write nothing (no runs/ folder) and send nothing.",
+    ),
+    samples: int = typer.Option(3, "--samples", help="Sample lines per device shown by --dry-run."),
     as_json: bool = typer.Option(False, "--json", help="Emit the summary as a JSON document."),
 ) -> None:
     """Run a scenario and write its bundle under the workspace's runs/ folder.
@@ -91,6 +119,25 @@ def run(
     gets status interrupted.
     """
     ws = (ctx.obj or {}).get("workspace")
+    if dry_run:
+        run_service(
+            lambda: service.dry_run(
+                scenario,
+                mode=mode,
+                speed=speed,
+                out=out,
+                env=env,
+                seed=seed,
+                allow_draft=allow_draft,
+                samples=samples,
+                workspace=ws,
+            ),
+            as_json=as_json,
+            scoped=True,
+            workspace=ws,
+            text=_dry_text,
+        )
+        return
     run_service(
         lambda: service.run(
             scenario,

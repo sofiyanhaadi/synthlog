@@ -35,7 +35,8 @@ class ParsedLine:
 
 
 def column_names(profile: Profile) -> list[str]:
-    return [f.name for f in profile.fields]
+    """CSV column names by position: the rendered fields, so internal ones are left out."""
+    return [f.name for f in profile.fields if not f.internal]
 
 
 def parse_line(line: str, body: Body, names: list[str] | None = None) -> ParsedLine:

@@ -8,14 +8,14 @@ times, `SchedulePacer` paces the sends) and records each line's lateness against
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from synthlog import __version__
 from synthlog.errors import InputError, RunInterrupted, SendError
-from synthlog.models.run import RunResult
+from synthlog.models.run import RunDryRun, RunResult
 from synthlog.models.scenario import ScenarioIssue
 from synthlog.output.sinks import FileSink, Sink, open_sink
 from synthlog.output.targets import resolve_target
@@ -25,7 +25,7 @@ from synthlog.scenario.backfill import Backfill, BackfillStats, Routes
 from synthlog.scenario.background import build_background, offset_minutes
 from synthlog.scenario.context import ScenarioContext
 from synthlog.scenario.detect import DETECT_PRODUCTS, detect_alerts
-from synthlog.scenario.realtime import DEFAULT_SPEED, Schedule, parse_speed
+from synthlog.scenario.realtime import DEFAULT_SPEED, Schedule, parse_speed, wall_seconds_text
 from synthlog.scenario.router import RouteError
 from synthlog.scenario.timeline import TimelineItem, build_timeline, merge_background
 from synthlog.services import scenario as scenario_service
@@ -86,22 +86,34 @@ def _open_sink(
     return open_sink(uri, workspace_dir), name
 
 
-def run(
+@dataclass
+class _Built:
+    """A scenario resolved, routed and turned into a timeline; nothing written yet."""
+
+    workspace_dir: Path
+    prepared: scenario_service.Prepared
+    scenario: Any
+    seed: int
+    routes: Routes
+    route_warnings: list[str]
+    ctx: ScenarioContext
+    plan: Any
+    items: list[TimelineItem]
+    realtime: bool
+    speed: float
+
+
+def _build(
     ref: str,
     *,
-    mode: str = "backfill",
-    speed: str | None = None,
-    out: str | None = None,
-    env: str | None = None,
-    seed: int | None = None,
-    allow_draft: bool = False,
-    workspace: str | None = None,
-    clock: Clock | None = None,
-) -> RunResult:
-    """Run a scenario: backfill renders the whole timeline now, realtime plays it in wall time.
-
-    `clock` is for tests; realtime uses the system clock by default.
-    """
+    mode: str,
+    speed: str | None,
+    out: str | None,
+    env: str | None,
+    seed: int | None,
+    allow_draft: bool,
+    workspace: str | None,
+) -> _Built:
     if mode not in MODES:
         raise InputError(f"unknown --mode '{mode}'; use backfill or realtime")
     if speed is not None and mode != "realtime":
@@ -126,6 +138,55 @@ def run(
     )
     routes.update(plan.routes)
     items = merge_background(build_timeline(scenario, effective_seed), plan.items)
+    return _Built(
+        workspace_dir,
+        prepared,
+        scenario,
+        effective_seed,
+        routes,
+        route_warnings,
+        ctx,
+        plan,
+        items,
+        realtime,
+        speed_value,
+    )
+
+
+def run(
+    ref: str,
+    *,
+    mode: str = "backfill",
+    speed: str | None = None,
+    out: str | None = None,
+    env: str | None = None,
+    seed: int | None = None,
+    allow_draft: bool = False,
+    workspace: str | None = None,
+    clock: Clock | None = None,
+) -> RunResult:
+    """Run a scenario: backfill renders the whole timeline now, realtime plays it in wall time.
+
+    `clock` is for tests; realtime uses the system clock by default.
+    """
+    built = _build(
+        ref,
+        mode=mode,
+        speed=speed,
+        out=out,
+        env=env,
+        seed=seed,
+        allow_draft=allow_draft,
+        workspace=workspace,
+    )
+    workspace_dir, prepared, scenario = built.workspace_dir, built.prepared, built.scenario
+    effective_seed, route_warnings, plan, items = (
+        built.seed,
+        built.route_warnings,
+        built.plan,
+        built.items,
+    )
+    routes, ctx, realtime, speed_value = built.routes, built.ctx, built.realtime, built.speed
 
     clock = clock or SystemClock()
     run_at = datetime.now(UTC)
@@ -248,6 +309,107 @@ def run(
         failure.data = result.model_dump(mode="json")
         raise failure
     return result
+
+
+class _SamplingSink:
+    """A sink that sends and writes nothing: it counts, and keeps the first lines per device."""
+
+    type = "dry-run"
+    target = "dry-run"
+
+    def __init__(self, samples: int) -> None:
+        self.limit = samples
+        self.outputs: list[str] = []
+        self.lines: dict[str, list[str]] = {}
+
+    def write(self, device_id: str, line: str, profile_id: str = "") -> None:
+        kept = self.lines.get(device_id, [])
+        if len(kept) < self.limit:
+            self.lines.setdefault(device_id, kept).append(line)
+
+    def flush(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+
+def dry_run(
+    ref: str,
+    *,
+    mode: str = "backfill",
+    speed: str | None = None,
+    out: str | None = None,
+    env: str | None = None,
+    seed: int | None = None,
+    allow_draft: bool = False,
+    samples: int = 3,
+    workspace: str | None = None,
+    clock: Clock | None = None,
+) -> RunDryRun:
+    """Render the scenario as `run` would, but write nothing and send nothing.
+
+    No runs/ folder is made and the `--out` sink is only validated. Memory stays bounded: every
+    line is counted, only the first `samples` per device are kept.
+    """
+    if samples < 0:
+        raise InputError("--samples must be 0 or more")
+    built = _build(
+        ref,
+        mode=mode,
+        speed=speed,
+        out=out,
+        env=env,
+        seed=seed,
+        allow_draft=allow_draft,
+        workspace=workspace,
+    )
+    scenario, prepared, ctx, items = built.scenario, built.prepared, built.ctx, built.items
+    schedule: Schedule | None = None
+    if built.realtime:
+        clock = clock or SystemClock()
+        schedule = Schedule.starting(clock.now(), scenario.start, built.speed)
+        ctx = ScenarioContext(prepared.environment, built.seed, schedule.t0)
+    sink = _SamplingSink(samples)
+    backfill = Backfill(
+        scenario_id=scenario.id,
+        seed=built.seed,
+        context=ctx,
+        profiles=prepared.usable,
+        routes=built.routes,
+        sink=sink,
+        manifest=lambda entry: None,
+    )
+    wall_seconds: float | None = None
+    for item in items:
+        if schedule is not None:
+            item = replace(item, time=schedule.wall(item.time))
+        backfill.render(item)
+    if schedule is not None and items:
+        last = max(item.time for item in items)
+        wall_seconds = max(0.0, schedule.wall_duration((last - scenario.start).total_seconds()))
+    stats = backfill.stats
+    spec_sink, target_name = _open_sink(out, built.workspace_dir, None)
+    spec_sink.close()
+    in_bundle = isinstance(spec_sink, FileSink) and spec_sink.folder == built.workspace_dir / "logs"
+    target = "file:logs" if in_bundle else _sink_label(spec_sink)
+    return RunDryRun(
+        scenario=scenario.id,
+        environment=prepared.environment.id,
+        mode=mode,
+        seed=built.seed,
+        speed=schedule.speed if schedule is not None else None,
+        t0=_iso(schedule.t0) if schedule is not None else None,
+        wall_duration_seconds=wall_seconds,
+        wall_duration=wall_seconds_text(wall_seconds) if wall_seconds is not None else None,
+        target=target,
+        target_name=target_name,
+        events=stats.total,
+        by_device=dict(sorted(stats.by_device.items())),
+        by_label=dict(sorted(stats.by_label.items())),
+        warnings=[*prepared.warnings, *ctx.warnings, *built.route_warnings, *built.plan.warnings],
+        samples=dict(sorted(sink.lines.items())),
+    )
 
 
 def _check_sink_spec(out: str | None, workspace_dir: Path) -> None:

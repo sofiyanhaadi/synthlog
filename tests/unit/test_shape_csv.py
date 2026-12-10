@@ -92,6 +92,17 @@ def test_csv_profile_passes_against_matching_lines(tmp_path, synthlog_home):
     assert [(u.lines, u.selected) for u in result.samples] == [(4, 3)]  # THREAT lines only
 
 
+def test_internal_fields_do_not_take_a_column(tmp_path, synthlog_home):
+    # An internal field is not rendered, so it must not shift the column names: with it first,
+    # `select: type=THREAT` would otherwise be read from the subtype column and match nothing.
+    def add_internal_first(data):
+        data["fields"].insert(0, {"name": "hidden", "internal": True, "const": "x"})
+
+    result = _check(tmp_path, synthlog_home, edit=add_internal_first)
+    assert result.passed and not result.issues
+    assert [u.selected for u in result.samples] == [3]
+
+
 def test_column_count_mismatch_is_an_issue(tmp_path, synthlog_home):
     def drop_column(data):
         data["fields"].pop()  # 6 columns instead of 7

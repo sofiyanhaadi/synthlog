@@ -1,0 +1,6 @@
+# Elastic package -> profile_family of the library profiles that cover it.
+fortinet_fortigate: fortinet.fortigate
+panw: panw.panos
+checkpoint: checkpoint.firewall
+windows: microsoft.windows
+trend_micro_vision_one: trendmicro.vision_one

@@ -17,6 +17,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from synthlog.config import load_config, load_yaml_mapping
+from synthlog.env.lab_default import lab_environment
 from synthlog.errors import InputError, ValidationFailed
 from synthlog.models.environment import EnvironmentFile
 from synthlog.models.scenario import (
@@ -35,6 +36,7 @@ from synthlog.scenario.detect import DETECT_PRODUCTS, detect_alerts, model_entri
 from synthlog.scenario.router import AGENT_PROFILES, Observation, RouteError, Router
 from synthlog.scenario.schema import Scenario
 from synthlog.services import environment as environment_service
+from synthlog.workspace import isolation
 from synthlog.workspace.resolve import resolve
 
 _SUFFIXES = (".yaml", ".yml")
@@ -282,9 +284,22 @@ class PoolWarnings:
 def _selected_environment(
     scenario: Scenario, env_ref: str | None, workspace_dir: Path
 ) -> tuple[EnvironmentFile, Path]:
-    ref = env_ref or scenario.environment
-    path = environment_service.find_environment(ref, workspace_dir)
-    return environment_service.load_environment(ref, workspace_dir), path
+    if (env_ref or scenario.environment) == environment_service.LAB_DEFAULT:
+        # The built-in lab environment (a reserved name, as in `env check`), not a file.
+        return lab_environment(), Path(environment_service.LAB_DEFAULT)
+    if env_ref:  # typed on the command line: any path is fine
+        ref = env_ref
+        path = environment_service.find_environment(ref, workspace_dir)
+    else:  # written in the scenario file: it must stay inside the workspace
+        ref = scenario.environment
+        path = isolation.find_inside(
+            ref,
+            workspace_dir,
+            field="environment",
+            subdir="environments",
+            find=environment_service.find_environment,
+        )
+    return environment_service.load_environment(str(path), workspace_dir), path
 
 
 @dataclass

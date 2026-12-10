@@ -54,6 +54,7 @@ from synthlog.services.fire import (
     sink_record,
     timing_record,
 )
+from synthlog.workspace import isolation
 from synthlog.workspace.layout import load_workspace_config
 from synthlog.workspace.resolve import resolve
 
@@ -173,6 +174,10 @@ def _prepare(
     workspace_dir = Path(resolve(workspace).path)
     path = find_stream(stream_ref, workspace_dir)
     stream = load_stream(path)
+    if stream.environment is not None:  # a reference in a workspace file: stay inside it
+        isolation.check_reference(
+            stream.environment, workspace_dir, field="environment", subdir="environments"
+        )
     if stream.environment not in (None, "lab-default"):
         raise InputError(
             f"stream '{stream.id}': environment '{stream.environment}' is not available; "
