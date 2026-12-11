@@ -166,8 +166,8 @@ def test_no_unexpected_email_addresses(text_files):
     for name, lines in text_files:
         for number, line in enumerate(lines, 1):
             for match in EMAIL.finditer(line):
-                if re.search(r"://[^\s/@]*$", line[: match.start()]):
-                    continue  # user@host in a URL: credentials syntax, not an address
+                if re.search(r"://\S*$", line[: match.start()]):
+                    continue  # inside a URL: user@host credentials or a pip VCS ref (repo@tag)
                 domain = match.group(1).lower().rstrip(".")
                 address = match.group(0).lower()
                 if domain == "anthropic.com":

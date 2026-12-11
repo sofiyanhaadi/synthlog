@@ -67,7 +67,14 @@ version number stays the same):
 pipx install --force git+https://github.com/sofiyanhaadi/synthlog
 ```
 
-To keep one exact build, for example across a team, install a commit:
+To install a release, name its tag. Releases are listed on the
+[Releases page](https://github.com/sofiyanhaadi/synthlog/releases):
+
+```
+pipx install git+https://github.com/sofiyanhaadi/synthlog@v0.1.0
+```
+
+To keep one exact build of `main`, for example across a team, install a commit:
 `pipx install git+https://github.com/sofiyanhaadi/synthlog@<commit>`.
 
 For development, from a clone:
