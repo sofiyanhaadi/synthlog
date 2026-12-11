@@ -2,7 +2,9 @@
 
 Specification: "Implementing ArcSight Common Event Format (CEF)", version 26 (OpenText, formerly
 Micro Focus), https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-24.1/pdfdoc/cef-implementation-standard/cef-implementation-standard.pdf
-(sections "Header Information", "The Extension Field", "Character Encoding").
+(sections "Header Information", "The Extension Field", "Character Encoding"). This module was
+written from copies of that document published elsewhere; the publisher's PDF refuses automated
+downloads and was not compared with them.
 
     CEF:Version|Vendor|Product|Version|Device Event Class ID|Name|Severity|Extension
 
