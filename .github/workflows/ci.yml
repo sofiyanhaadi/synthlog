@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      wazuh:
+        description: "Also run the live Wazuh job (needs the WAZUH_API_USER and WAZUH_API_PASSWORD secrets)"
+        type: boolean
+        default: false
+      wazuh_image:
+        description: "Wazuh manager Docker image (tag)"
+        type: string
+        default: "wazuh/wazuh-manager:4.9.0"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Point SYNTHLOG_HOME at a runner temp folder
+        shell: bash
+        run: echo "SYNTHLOG_HOME=$RUNNER_TEMP/synthlog-home" >> "$GITHUB_ENV"
+
+      # The key holds the hash of the manifest, which pins the upstream commit, so a new
+      # pin means a new cache.
+      - name: Restore samples cache
+        id: samples-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/synthlog-home/samples
+          key: samples-${{ hashFiles('src/synthlog/samples/manifest.json') }}
+
+      # Runs outside pytest: the test suite blocks every non-loopback socket on purpose.
+      # The cache action saves the folder after the job succeeds.
+      - name: Fetch samples
+        run: synthlog samples fetch
+
+      - name: Test
+        run: pytest -q
+
+  wazuh:
+    name: wazuh (live manager, optional)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.wazuh }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SYNTHLOG_WAZUH_URL: https://localhost:55000
+      SYNTHLOG_WAZUH_INSECURE: "1"  # the manager's API certificate is self-signed
+      WAZUH_API_USER: ${{ secrets.WAZUH_API_USER }}
+      WAZUH_API_PASSWORD: ${{ secrets.WAZUH_API_PASSWORD }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Require API credentials
+        run: |
+          if [ -z "$WAZUH_API_USER" ] || [ -z "$WAZUH_API_PASSWORD" ]; then
+            echo "Set the WAZUH_API_USER and WAZUH_API_PASSWORD repository secrets." >&2
+            exit 1
+          fi
+
+      # Credentials: no value is written in this file. The manager image creates its API user
+      # from API_USERNAME and API_PASSWORD when it starts (the wazuh-docker convention).
+      # If the image version you pick ignores them, it keeps its own default API login, and
+      # the two secrets must then hold that default.
+      - name: Start the Wazuh manager
+        run: |
+          docker run -d --name wazuh-manager -p 55000:55000 \
+            -e API_USERNAME="$WAZUH_API_USER" -e API_PASSWORD="$WAZUH_API_PASSWORD" \
+            "${{ inputs.wazuh_image }}"
+
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -ksS -o /dev/null -w '%{http_code}' -u "$WAZUH_API_USER:$WAZUH_API_PASSWORD" \
+              -X POST "$SYNTHLOG_WAZUH_URL/security/user/authenticate" || true)
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 5
+          done
+          docker logs --tail 50 wazuh-manager || true
+          echo "The Wazuh API did not accept the credentials in time." >&2
+          exit 1
+
+      - name: Live Wazuh tests
+        run: pytest -q -m wazuh
+
+      - name: Stop the manager
+        if: always()
+        run: docker rm -f wazuh-manager || true

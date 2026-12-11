@@ -1,0 +1,72 @@
+name: Clean clone
+
+# SC #16: a fresh checkout works with no personal paths and no author-only files.
+# It uses a temporary SYNTHLOG_HOME and a temporary home folder (HOME and USERPROFILE).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-clone:
+    name: clean clone (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out into a fresh folder
+        uses: actions/checkout@v4
+        with:
+          path: clean-clone-src
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Temporary SYNTHLOG_HOME and home folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/synthlog-home" "$RUNNER_TEMP/fake-home"
+          {
+            echo "SYNTHLOG_HOME=$RUNNER_TEMP/synthlog-home"
+            echo "HOME=$RUNNER_TEMP/fake-home"
+            echo "USERPROFILE=$RUNNER_TEMP/fake-home"
+          } >> "$GITHUB_ENV"
+
+      - name: pipx install .
+        working-directory: clean-clone-src
+        run: |
+          pipx install .
+          pipx environment --value PIPX_BIN_DIR >> "$GITHUB_PATH"
+
+      - name: synthlog samples fetch
+        run: synthlog samples fetch
+
+      - name: synthlog skill install --target claude --global
+        run: |
+          synthlog skill install --target claude --global
+          test -f "$HOME/.claude/skills/synthlog/SKILL.md"
+
+      - name: Scenario check
+        working-directory: clean-clone-src
+        run: synthlog -w examples/workspaces/examplecorp scenario check log4shell-dmz
+
+      # `--out file:` with no path means the run bundle's own logs/ folder.
+      - name: Run in backfill mode
+        working-directory: clean-clone-src
+        run: |
+          synthlog -w examples/workspaces/examplecorp run log4shell-dmz --mode backfill --out file:
+          bundle=$(find examples/workspaces/examplecorp/runs -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          test -n "$bundle"
+          for f in GROUND_TRUTH.md manifest.jsonl run.json; do test -s "$bundle/$f"; done
+          ls "$bundle/logs"/*.log

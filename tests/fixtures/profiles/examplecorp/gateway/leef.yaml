@@ -1,0 +1,50 @@
+# Golden-test fixture: a fictional ExampleCorp Gateway that logs LEEF 2.0 with a caret delimiter.
+# LEEF has no escaping, so values with the delimiter, line breaks, pipes and equals signs show
+# what synthlog does to keep the line parseable.
+id: examplecorp.gateway.leef
+vendor: ExampleCorp
+product: Gateway
+log_type: leef
+version_ref: "2.4"
+revision: 1
+status: validated
+description: Synthetic LEEF 2.0 log of a fictional gateway, for the LEEF formatter tests.
+provenance:
+  samples:
+    - synthlog:samples/examplecorp/gateway/leef.log
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-11}
+format:
+  envelope: {type: rfc3164, facility: 16, severity: 6, timezone: device}
+  body: {type: leef, version: "2.0", delimiter: "^"}
+fields:
+  - {name: vendor, const: ExampleCorp}
+  - {name: product, const: Gateway}
+  - {name: version, const: "2.4"}
+  - name: eventId
+    enum: ["connection_allowed", "policy|hit"]
+  - {name: devTime, type: int, gen: time.epoch_ms}
+  - {name: src, type: ip, gen: ip, args: {cidr: 198.51.100.0/24}}
+  - {name: dst, type: ip, gen: ip, args: {cidr: 203.0.113.0/24}}
+  - {name: srcPort, type: int, from: activity.src.port}
+  - {name: dstPort, type: int, from: activity.dst.port}
+  - {name: proto, from: activity.proto, map: {tcp: TCP, udp: UDP, icmp: ICMP}}
+  - {name: sev, type: int, const: 3}
+  - {name: cat, enum: [traffic, policy]}
+  - {name: usrName, enum: [alice.example, bob.example]}
+  - name: url
+    enum:
+      - "https://www.example.com/index.html"
+      - "https://www.example.com/search?q=a=b&lang=en"
+  - name: msg
+    enum:
+      - "plain message"
+      - "caret ^ inside, a | pipe, key=value and \\ backslash"
+      - "first line\nsecond line"
+  - {name: outcome, enum: [success, failure], optional: true, omit_prob: 0.3}
+event_types:
+  - name: allowed
+    weight: 3
+  - name: blocked
+    weight: 1
+    set:
+      sev: 8

@@ -25,6 +25,7 @@ packages = ["src/synthlog"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "skills/synthlog" = "synthlog/_skill"
+"profiles" = "synthlog/_profiles"
 
 [tool.ruff]
 line-length = 100

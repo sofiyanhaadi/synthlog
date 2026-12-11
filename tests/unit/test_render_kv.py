@@ -180,10 +180,9 @@ def test_bad_severity_value_is_input_error():
         render(p)
 
 
-def test_unsupported_bodies():
-    p = make_profile(format={"body": {"type": "cef"}})
-    with pytest.raises(InputError, match="not supported yet"):
-        Engine(p, random.Random(1))
+def test_every_body_type_is_supported():
+    for body in ({"type": "kv"}, {"type": "csv"}, {"type": "cef"}, {"type": "leef"}):
+        assert Engine(make_profile(format={"body": body}), random.Random(1))
 
 
 def test_unknown_representation():

@@ -250,6 +250,13 @@ def build_draft(
     parts = profile_id.split(".")
     if len(parts) != 3:
         raise InputError(f"invalid --id '{profile_id}'; use vendor.product.log_type")
+    for sample in samples:
+        for raw in sample.text.split("\n"):
+            if envelope.split(raw.rstrip("\r")).body.startswith(("CEF:", "LEEF:")):
+                raise InputError(
+                    "profile scaffold does not support CEF or LEEF samples yet; "
+                    "write the profile by hand (body type cef or leef)"
+                )
     if any(looks_like_document(sample.text) for sample in samples):
         return _build_xml_draft(
             samples,

@@ -19,10 +19,12 @@ import pytest
 from typer.testing import CliRunner
 
 from synthlog.cli.main import app
-from synthlog.profiles.schema import CsvBody, KvBody
+from synthlog.profiles.schema import CefBody, CsvBody, KvBody, LeefBody
 from synthlog.validate.parsers import envelope
+from synthlog.validate.parsers.cef import parse_cef
 from synthlog.validate.parsers.csv import parse_csv
 from synthlog.validate.parsers.kv import parse_kv
+from synthlog.validate.parsers.leef import parse_leef
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "profiles"
 HERE = Path(__file__).parent
@@ -224,3 +226,68 @@ def test_windows_sysmon_seed7(tmp_path, synthlog_home):
     assert any(r"<Data Name='Image'>C:\Windows\Temp\mimikatz.exe</Data>" in x for x in lines)
     assert any(r"<Data Name='ParentImage'>C:\Program Files\Microsoft Office" in x for x in lines)
     assert any("<Data Name='Description'>Windows PowerShell</Data>" in x for x in lines)
+
+
+def test_gateway_cef_seed7(tmp_path, synthlog_home):
+    out = _fire(
+        "examplecorp.gateway.cef",
+        FIXTURES / "examplecorp" / "gateway" / "cef.yaml",
+        HERE / "examplecorp.gateway.cef.seed7.log",
+        tmp_path,
+        synthlog_home,
+        "--allow-draft",  # the fixture is validated, not approved
+    )
+    lines = out.decode("utf-8").splitlines()
+    assert len(lines) == 50  # line breaks in values are written as \n and \r
+    body = CefBody(type="cef")
+    seen: dict[str, set[str]] = {}
+    for line in lines:
+        split = envelope.split(line)
+        assert split.type == "rfc3164"
+        assert split.body.startswith("CEF:0|ExampleCorp|Gateway|2.4|")
+        pairs = parse_cef(split.body, body)  # round trip
+        for pair in pairs:
+            seen.setdefault(pair.key, set()).add(pair.value)
+    assert seen["deviceEventClassId"] == {"100", "200", "300|alt"}
+    assert seen["name"] >= {"Policy hit | inspected", r"Rule policy\default matched"}
+    assert seen["request"] >= {"https://www.example.com/search?q=a=b&lang=en"}
+    assert seen["filePath"] >= {"C:\\Temp\\report final.txt", "C:\\Temp\\ends with backslash\\"}
+    assert seen["msg"] >= {
+        "key=value inside, a | pipe and \\ backslash",
+        "first line\nsecond line\r\nthird line",
+    }
+    # the escapes as written: header pipe and backslash, extension equals, backslash and breaks
+    assert any("|300\\|alt|" in x for x in lines)
+    assert any(r"|Rule policy\\default matched|" in x for x in lines)
+    assert any(r"request=https://www.example.com/search?q\=a\=b&lang\=en" in x for x in lines)
+    assert any(r"msg=first line\nsecond line\r\nthird line" in x for x in lines)
+    assert any(r"msg=key\=value inside, a | pipe and \\ backslash" in x for x in lines)
+    assert any(r"filePath=C:\\Temp\\ends with backslash\\ msg=" in x for x in lines)
+
+
+def test_gateway_leef_seed7(tmp_path, synthlog_home):
+    out = _fire(
+        "examplecorp.gateway.leef",
+        FIXTURES / "examplecorp" / "gateway" / "leef.yaml",
+        HERE / "examplecorp.gateway.leef.seed7.log",
+        tmp_path,
+        synthlog_home,
+        "--allow-draft",  # the fixture is validated, not approved
+    )
+    lines = out.decode("utf-8").splitlines()
+    assert len(lines) == 50  # line breaks in values become a space
+    body = LeefBody(type="leef", delimiter="^")
+    seen: dict[str, set[str]] = {}
+    for line in lines:
+        split = envelope.split(line)
+        assert split.body.startswith("LEEF:2.0|ExampleCorp|Gateway|2.4|")
+        assert "|^|" in split.body
+        for pair in parse_leef(split.body, body):  # round trip
+            seen.setdefault(pair.key, set()).add(pair.value)
+    assert seen["eventId"] == {"connection_allowed", "policy/hit"}  # `|` in a header field
+    assert seen["msg"] == {
+        "plain message",
+        "caret   inside, a | pipe, key=value and \\ backslash",  # the caret became a space
+        "first line second line",
+    }
+    assert seen["url"] >= {"https://www.example.com/search?q=a=b&lang=en"}

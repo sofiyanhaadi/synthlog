@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from typing import Any, Protocol, TypeVar
 
@@ -22,6 +23,18 @@ class _Model(Protocol):
 
 
 T = TypeVar("T", bound=_Model)
+
+
+def use_utf8_streams() -> None:
+    """Write stdout and stderr as UTF-8, whatever the console or pipe encoding.
+
+    On Windows a redirected stdout defaults to the ANSI code page (cp1252), so a JSON
+    document with a character such as "\u00ae" would not be valid UTF-8 for the reader.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None and (stream.encoding or "").lower().replace("-", "") != "utf8":
+            reconfigure(encoding="utf-8")
 
 
 def render_text(result: _Model) -> str:

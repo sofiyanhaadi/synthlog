@@ -400,8 +400,6 @@ def check_shape(
     if events < 1:
         raise InputError("--events must be at least 1")
     rep, fmt = resolve_format(profile, representation)
-    if fmt.body.type not in ("kv", "csv", "json", "xml"):
-        raise InputError(f"shape check for {fmt.body.type} bodies is not supported yet")
     body = fmt.body
     reference = load_reference(profile, body, samples_dir, fmt.samples or None)
     if not reference.lines:

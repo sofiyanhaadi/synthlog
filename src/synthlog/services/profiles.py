@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
-from synthlog.config import load_config, repo_root
+from synthlog.config import is_packaged_library, load_config, repo_root
 from synthlog.errors import InputError, ValidationFailed
 from synthlog.models.profiles import (
     ApprovePreview,
@@ -201,6 +201,13 @@ def scaffold(
     if not PROFILE_ID_RE.match(profile_id):
         raise InputError(f"invalid --id '{profile_id}'; use vendor.product.log_type")
     cfg = load_config()
+    if not override and is_packaged_library(cfg.library):
+        raise InputError(
+            "the profile library is the copy shipped inside the installed package and is not "
+            "written to; use --override to write the draft to the active workspace's profiles/, "
+            "or set 'library:' in config.yaml to a folder you can write",
+            path=str(cfg.library),
+        )
     texts = [_sample_text(arg, cfg.samples) for arg in inputs]
     draft = build_draft(
         texts,
@@ -245,6 +252,12 @@ def scaffold(
 def _approvable(profile_id: str, workspace: str | None) -> loader.LoadedProfile:
     library, ws_profiles, _ = _sources(workspace)
     item = loader.get(profile_id, library, ws_profiles)
+    if is_packaged_library(item.path):
+        raise InputError(
+            f"profile '{profile_id}' is shipped inside the installed package and is not changed "
+            "in place; copy it to a workspace's profiles/ folder as an override and approve that",
+            path=str(item.path),
+        )
     status = item.profile.status
     if status != "validated":
         hint = (

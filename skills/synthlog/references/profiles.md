@@ -19,7 +19,7 @@ First check that synthlog can model the format. Supported bodies are `kv`, `csv`
    synthlog profile scaffold elastic-integrations@7500e656:packages/<package>/data_stream/<stream>/_dev/test/pipeline/<file> --id vendor.product.log_type --version-ref "<product version>" --json
    ```
 
-   `--select key=value` keeps only sample lines of one kind (for example `type=utm`). Without `--override` the draft goes to the library's `profiles/_drafts/`; with `--override` it goes to the active workspace's `profiles/`. The draft has the envelope, body format, field order, value types, timestamp formats, values seen (pool candidates with `verified: true` and their source), and fields seen in only one sample.
+   `--select key=value` keeps only sample lines of one kind (for example `type=utm`). With `--override` the draft goes to the active workspace's `profiles/`; use it by default. Without it the draft goes to the library's `profiles/_drafts/`, which only works in a source checkout or when `library:` in the home's `config.yaml` points to a writable folder: an installed package refuses (exit 2), because its library is read-only. The draft has the envelope, body format, field order, value types, timestamp formats, values seen (pool candidates with `verified: true` and their source), and fields seen in only one sample.
 3. Complete what needs understanding:
    - event types (`event_types`: name, weight, `include` field groups, `set` overrides) for the kinds of events the product writes;
    - how each field gets its value: `const`, `gen` (time, counter, uuid, int, hex, ip...), `from` (environment, device, host, user, activity values), `pool` with `attr` and `match`, `template`, `enum`, plus `default`, `map`, `omit_empty`;

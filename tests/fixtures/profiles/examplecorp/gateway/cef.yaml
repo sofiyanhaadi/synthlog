@@ -1,0 +1,69 @@
+# Golden-test fixture: a fictional ExampleCorp Gateway that logs CEF over RFC 3164 syslog.
+# Values carry the characters CEF must escape: a pipe and a backslash in header fields, an equals
+# sign, a backslash and line breaks in extension values, and spaces inside values.
+id: examplecorp.gateway.cef
+vendor: ExampleCorp
+product: Gateway
+log_type: cef
+version_ref: "2.4"
+revision: 1
+status: validated
+description: Synthetic CEF log of a fictional gateway, for the CEF formatter tests.
+provenance:
+  samples:
+    - synthlog:samples/examplecorp/gateway/cef.log
+  authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-11}
+format:
+  envelope: {type: rfc3164, facility: 16, severity: 6, timezone: device}
+  body: {type: cef, version: 0}
+fields:
+  - {name: deviceVendor, const: ExampleCorp}
+  - {name: deviceProduct, const: Gateway}
+  - {name: deviceVersion, const: "2.4"}
+  - name: deviceEventClassId
+    enum: ["100", "200", "300|alt"]
+  - name: name
+    enum:
+      - Connection allowed
+      - Policy hit | inspected
+      - 'Rule policy\default matched'
+  - {name: severity, type: int, const: 3}
+  - {name: rt, type: int, gen: time.epoch_ms}
+  - {name: start, type: int, gen: time.epoch_ms}
+  - {name: src, type: ip, gen: ip, args: {cidr: 198.51.100.0/24}}
+  - {name: dst, type: ip, gen: ip, args: {cidr: 203.0.113.0/24}}
+  - {name: spt, type: int, from: activity.src.port}
+  - {name: dpt, type: int, from: activity.dst.port}
+  - {name: proto, from: activity.proto, map: {tcp: TCP, udp: UDP, icmp: ICMP}}
+  - {name: dvchost, from: device.hostname}
+  - {name: act, const: allowed}
+  - name: request
+    enum:
+      - "https://www.example.com/index.html"
+      - "https://www.example.com/search?q=a=b&lang=en"
+      - "https://www.example.com/a path/with spaces"
+  - name: filePath
+    enum:
+      - 'C:\Temp\report final.txt'
+      - "/var/tmp/example file.bin"
+      - 'C:\Temp\ends with backslash\'
+  - name: msg
+    enum:
+      - "plain message"
+      - "key=value inside, a | pipe and \\ backslash"
+      - "first line\nsecond line\r\nthird line"
+      - "trailing equals ="
+  - {name: cs1Label, const: policy}
+  - {name: cs1, enum: [DefaultPolicy, "Policy One"]}
+  - {name: cn1Label, const: ruleId}
+  - {name: cn1, type: int, gen: int, args: {min: 1, max: 99}}
+  - {name: outcome, enum: [success, failure], optional: true, omit_prob: 0.3}
+event_types:
+  - name: allowed
+    weight: 3
+  - name: blocked
+    weight: 1
+    set:
+      severity: 8
+      act: blocked
+      name: Connection blocked

@@ -8,13 +8,23 @@ from pathlib import Path
 
 from synthlog.errors import InputError
 from synthlog.models.validation import SampleUse
-from synthlog.profiles.schema import CsvBody, JsonBody, KvBody, Profile, XmlBody
+from synthlog.profiles.schema import (
+    CefBody,
+    CsvBody,
+    JsonBody,
+    KvBody,
+    LeefBody,
+    Profile,
+    XmlBody,
+)
 from synthlog.render.formats.kv import to_text
 from synthlog.samples import refs
 from synthlog.validate.parsers import envelope
+from synthlog.validate.parsers.cef import CefParseError, parse_cef
 from synthlog.validate.parsers.csv import CsvParseError, parse_csv
 from synthlog.validate.parsers.json import JsonParseError, parse_json
 from synthlog.validate.parsers.kv import KvPair, KvParseError, parse_kv
+from synthlog.validate.parsers.leef import LeefParseError, parse_leef
 from synthlog.validate.parsers.winlogbeat import (
     WinlogbeatError,
     looks_like_document,
@@ -22,8 +32,15 @@ from synthlog.validate.parsers.winlogbeat import (
 )
 from synthlog.validate.parsers.xml import XmlParseError, parse_xml
 
-LineError = (KvParseError, CsvParseError, JsonParseError, XmlParseError)  # what parse_line raises
-Body = KvBody | CsvBody | JsonBody | XmlBody
+LineError = (
+    KvParseError,
+    CsvParseError,
+    JsonParseError,
+    XmlParseError,
+    CefParseError,
+    LeefParseError,
+)  # what parse_line raises
+Body = KvBody | CsvBody | JsonBody | XmlBody | CefBody | LeefBody
 
 
 @dataclass(frozen=True)
@@ -41,7 +58,7 @@ def column_names(profile: Profile) -> list[str]:
 
 def parse_line(line: str, body: Body, names: list[str] | None = None) -> ParsedLine:
     """Split off the envelope and parse the body; raises KvParseError, CsvParseError or
-    JsonParseError or XmlParseError.
+    JsonParseError, XmlParseError, CefParseError or LeefParseError.
 
     For a CSV body, `names` are the column names in order; cells past the end are `colNN`.
     """
@@ -50,6 +67,10 @@ def parse_line(line: str, body: Body, names: list[str] | None = None) -> ParsedL
         return ParsedLine(found.type, parse_xml(found.body))
     if isinstance(body, JsonBody):
         return ParsedLine(found.type, parse_json(found.body))
+    if isinstance(body, CefBody):
+        return ParsedLine(found.type, parse_cef(found.body, body))
+    if isinstance(body, LeefBody):
+        return ParsedLine(found.type, parse_leef(found.body, body))
     if isinstance(body, CsvBody):
         cells = parse_csv(found.body, body)
         known = names or []

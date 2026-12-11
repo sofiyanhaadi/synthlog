@@ -34,10 +34,12 @@ from synthlog.pipeline.timefmt import (
     parse_iso,
 )
 from synthlog.profiles.schema import (
+    CefBody,
     CsvBody,
     Format,
     JsonBody,
     KvBody,
+    LeefBody,
     Profile,
     ValueSpec,
     XmlBody,
@@ -45,9 +47,11 @@ from synthlog.profiles.schema import (
 from synthlog.render.formats.wazuh_eventchannel import key_of
 from synthlog.render.formats.xml import SYSTEM_PREFIX, data_name
 from synthlog.validate.parsers import envelope
+from synthlog.validate.parsers.cef import parse_cef
 from synthlog.validate.parsers.csv import parse_csv
 from synthlog.validate.parsers.json import scan_json
 from synthlog.validate.parsers.kv import parse_kv
+from synthlog.validate.parsers.leef import parse_leef
 from synthlog.validate.references import LineError, parse_line
 
 Span = tuple[int, int]
@@ -184,9 +188,14 @@ class _Locator:
 
     def locate(self, text: str) -> Located:
         body = self.body
-        if isinstance(body, KvBody):
+        if isinstance(body, KvBody | CefBody | LeefBody):
             spans: list[Span] = []
-            pairs = parse_kv(text, body, spans)
+            if isinstance(body, KvBody):
+                pairs = parse_kv(text, body, spans)
+            elif isinstance(body, CefBody):
+                pairs = parse_cef(text, body, spans)
+            else:
+                pairs = parse_leef(text, body, spans)
             found: dict[str, list[Span]] = {}
             for pair, span in zip(pairs, spans, strict=True):
                 if pair.key in self.names and pair.key not in found:
@@ -293,7 +302,7 @@ class Retimer:
     def __init__(self, profile: Profile, representation: str | None = None) -> None:
         self.profile = profile
         self.format = _format_of(profile, representation)
-        if self.format.body.type not in ("kv", "csv", "json", "xml"):
+        if self.format.body.type not in ("kv", "csv", "json", "xml", "cef", "leef"):
             raise InputError(f"body type '{self.format.body.type}' is not supported by replay")
         eventchannel = isinstance(self.format.body, JsonBody) and (
             self.format.body.style == "wazuh_eventchannel"

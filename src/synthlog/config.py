@@ -65,9 +65,24 @@ def repo_root() -> Path | None:
     return root if (root / "pyproject.toml").is_file() else None
 
 
+def packaged_library() -> Path:
+    """The profiles shipped inside an installed package (hatch force-include)."""
+    return Path(synthlog.__file__).resolve().parent / "_profiles"
+
+
+def is_packaged_library(path: Path) -> bool:
+    """True when `path` is, or is inside, the read-only library shipped in the package."""
+    return path.resolve().is_relative_to(packaged_library())
+
+
 def _default_library(home: Path) -> Path:
+    """`profiles/` of a source checkout; else the copy shipped in the package (hatch
+    force-include `synthlog/_profiles`); else `<home>/profiles` (a package without it)."""
     root = repo_root()
-    return root / "profiles" if root else home / "profiles"
+    if root:
+        return root / "profiles"
+    packaged = packaged_library()
+    return packaged if packaged.is_dir() else home / "profiles"
 
 
 def load_config() -> ResolvedConfig:

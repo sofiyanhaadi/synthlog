@@ -307,15 +307,148 @@ class XmlBody(_Strict):
     )
 
 
+CEF_SEVERITY_WORDS = ("Unknown", "Low", "Medium", "High", "Very-High")
+_LEEF_HEX_RE = re.compile(r"^0?x([0-9A-Fa-f]{1,4})$", re.IGNORECASE)
+
+
+def cef_severity_ok(text: str) -> bool:
+    """True for a CEF severity: an integer 0-10 or one of Unknown, Low, Medium, High, Very-High."""
+    return text in CEF_SEVERITY_WORDS or (text.isascii() and text.isdigit() and int(text) <= 10)
+
+
+def leef_delimiter(text: str) -> str:
+    """The attribute delimiter character a LEEF 2.0 `DelimiterCharacter` stands for.
+
+    One character stands for itself; `0x`/`x` followed by 1-4 hex digits (`x09`, `0x5E`) is
+    that code point (IBM LEEF guide). Raises ValueError for anything else.
+    """
+    if len(text) == 1:
+        return text
+    found = _LEEF_HEX_RE.match(text)
+    if found is None:
+        raise ValueError(
+            f"'{text}' is not one character or a hex code like 'x09' or '0x5E' (1-4 hex digits)"
+        )
+    code = int(found[1], 16)
+    if code == 0 or 0xD800 <= code <= 0xDFFF:
+        raise ValueError(f"'{text}' is not a usable character code")
+    return chr(code)
+
+
+class CefHeader(_Strict):
+    """Which profile field fills each CEF header slot (the field names, not values).
+
+    The defaults are the CEF names, so a profile that names its fields `deviceVendor`,
+    `deviceProduct`, `deviceVersion`, `deviceEventClassId`, `name` and `severity` needs no
+    `header` block. These fields go to the header in that order; every other non-internal
+    field is an extension key=value pair, in profile order.
+    """
+
+    device_vendor: str = "deviceVendor"
+    device_product: str = "deviceProduct"
+    device_version: str = "deviceVersion"
+    device_event_class_id: str = "deviceEventClassId"
+    name: str = "name"
+    severity: str = "severity"
+
+
 class CefBody(_Strict):
+    """ArcSight CEF: `CEF:Version|Vendor|Product|Version|EventClassID|Name|Severity|Extension`.
+
+    Header fields escape `\\` and `|` with a backslash. The extension is space-separated
+    `key=value` where a value escapes `\\` and `=`, and a line break is written `\\n` / `\\r`.
+    The six header fields come from the profile fields named in `header`; every other
+    non-internal field becomes an extension pair, in profile order. Severity must be 0-10 or
+    Unknown, Low, Medium, High, Very-High. The per-field `quote` setting does not apply.
+    """
+
     type: Literal["cef"]
-    version: int = 0
+    version: int = Field(0, ge=0, le=1, description="The CEF version in `CEF:<version>`.")
+    header: CefHeader = Field(
+        default_factory=CefHeader,
+        description="Profile field name for each header slot; all other fields are the extension.",
+    )
+
+    @property
+    def header_fields(self) -> list[str]:
+        """Field names in header order."""
+        h = self.header
+        return [
+            h.device_vendor,
+            h.device_product,
+            h.device_version,
+            h.device_event_class_id,
+            h.name,
+            h.severity,
+        ]
+
+
+class LeefHeader(_Strict):
+    """Which profile field fills each LEEF header slot (see `CefHeader`)."""
+
+    vendor: str = "vendor"
+    product: str = "product"
+    version: str = "version"
+    event_id: str = "eventId"
 
 
 class LeefBody(_Strict):
+    """IBM QRadar LEEF: `LEEF:1.0|Vendor|Product|Version|EventID|` then attributes, or
+    `LEEF:2.0|Vendor|Product|Version|EventID|DelimiterCharacter|` then attributes.
+
+    Attributes are `key=value` joined by the delimiter: always a tab in 1.0; in 2.0 one
+    character or a hex code (`x09`, `0x5E`) written in the header. LEEF defines no escaping, so
+    synthlog keeps lines parseable by replacing line breaks with a space, the delimiter inside
+    a value with a space (an underscore when the delimiter is a space) and `|` inside a header
+    field with `/`. The header fields come from the profile fields named in `header`; every
+    other non-internal field is an attribute, in profile order.
+    """
+
     type: Literal["leef"]
     version: Literal["1.0", "2.0"] = "2.0"
-    delimiter: str = "\t"
+    delimiter: str = Field(
+        "\t", description="Attribute delimiter (2.0 only): one character or a hex code."
+    )
+    header: LeefHeader = Field(
+        default_factory=LeefHeader,
+        description="Profile field name for each header slot; all other fields are attributes.",
+    )
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def _version_text(cls, value: Any) -> Any:
+        return f"{value:.1f}" if isinstance(value, float) else value
+
+    @model_validator(mode="after")
+    def _delimiter_ok(self) -> LeefBody:
+        try:
+            char = leef_delimiter(self.delimiter)
+        except ValueError as exc:
+            raise ValueError(f"delimiter {exc}") from None
+        if char in "=\r\n":
+            raise ValueError("delimiter cannot be '=' or a line break")
+        if self.version == "1.0" and char != "\t":
+            raise ValueError("LEEF 1.0 attributes are separated by a tab; use version 2.0")
+        return self
+
+    @property
+    def delimiter_char(self) -> str:
+        return leef_delimiter(self.delimiter) if self.version == "2.0" else "\t"
+
+    @property
+    def header_fields(self) -> list[str]:
+        h = self.header
+        return [h.vendor, h.product, h.version, h.event_id]
+
+    @property
+    def delimiter_text(self) -> str:
+        """The delimiter as written in the LEEF 2.0 header."""
+        char = self.delimiter_char
+        if len(self.delimiter) > 1:
+            return self.delimiter
+        if char.isprintable() and not char.isspace() and char != "|":
+            return char
+        return f"x{ord(char):02X}"
 
 
 Body = Annotated[
@@ -654,6 +787,68 @@ def _cycle(graph: dict[str, set[str]]) -> list[str] | None:
     return None
 
 
+def _static_values(spec: ValueSpec) -> list[str] | None:
+    """Every value `spec` can give when that is known up front (None when it depends on data)."""
+    if spec.map is not None:
+        found = [str(v) for v in spec.map.values()]
+        return found + ([str(spec.default)] if spec.default is not None else [])
+    if "const" in spec.model_fields_set:
+        return [str(spec.const)]
+    if spec.enum and not spec.gen and spec.pool is None and spec.template is None:
+        return [str(v) for v in spec.enum]
+    return None
+
+
+def _check_event_body(
+    fmt: Format, base: str, profile: Profile, field_set: set[str]
+) -> list[ReferenceIssue]:
+    """CEF and LEEF: header fields exist, extension keys are legal, CEF severity is valid."""
+    body = fmt.body
+    if not isinstance(body, CefBody | LeefBody):
+        return []
+    issues: list[ReferenceIssue] = []
+    header = body.header_fields
+    for role, name in body.header.model_dump().items():
+        if name not in field_set:
+            issues.append(
+                ReferenceIssue(
+                    path=f"{base}.body.header.{role}",
+                    message=f"header field '{name}' is not one of the profile fields",
+                )
+            )
+    banned = "=" if isinstance(body, CefBody) else "=" + body.delimiter_char
+    for i, spec in enumerate(profile.fields):
+        if spec.name in header or spec.internal:
+            continue
+        if any(c in spec.name for c in banned):
+            what = "'='" if banned == "=" else "'=' or the attribute delimiter"
+            issues.append(
+                ReferenceIssue(
+                    path=f"fields[{i}].name",
+                    message=f"a {body.type.upper()} key cannot contain {what}: '{spec.name}'",
+                )
+            )
+    if isinstance(body, CefBody):
+        sev = body.header.severity
+        sources = [(f"fields[{i}]", f) for i, f in enumerate(profile.fields) if f.name == sev]
+        sources += [
+            (f"event_types[{i}].set.{sev}", e.set[sev])
+            for i, e in enumerate(profile.event_types)
+            if sev in e.set
+        ]
+        for path, spec in sources:
+            for value in _static_values(spec) or []:
+                if not cef_severity_ok(value):
+                    issues.append(
+                        ReferenceIssue(
+                            path=path,
+                            message=f"CEF severity '{value}' must be 0-10 or one of "
+                            + ", ".join(CEF_SEVERITY_WORDS),
+                        )
+                    )
+    return issues
+
+
 def check_references(profile: Profile) -> list[ReferenceIssue]:
     """Checks that span several parts of a profile; empty list means consistent."""
     issues: list[ReferenceIssue] = []
@@ -682,6 +877,10 @@ def check_references(profile: Profile) -> list[ReferenceIssue]:
             spec = getattr(env, key)
             if isinstance(spec, ValueSpec):
                 issues += _spec_refs(spec, f"{base}.envelope.{key}", field_set, pools)
+
+    for r, fmt in enumerate([profile.format, *profile.representations]):
+        base = "format" if r == 0 else f"representations[{r - 1}]"
+        issues += _check_event_body(fmt, base, profile, field_set)
 
     event_names = [e.name for e in profile.event_types]
     for i, event in enumerate(profile.event_types):

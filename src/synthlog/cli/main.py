@@ -8,7 +8,7 @@ from synthlog.cli.catalog import catalog_app
 from synthlog.cli.doctor import doctor
 from synthlog.cli.env import env_app
 from synthlog.cli.fire import fire
-from synthlog.cli.output import run_schema, run_service
+from synthlog.cli.output import run_schema, run_service, use_utf8_streams
 from synthlog.cli.profile import profile_app
 from synthlog.cli.replay import replay
 from synthlog.cli.run import run
@@ -41,6 +41,7 @@ def _root(
     ),
 ) -> None:
     """synthlog: synthetic security log generator."""
+    use_utf8_streams()
     ctx.obj = {"workspace": workspace}
 
 

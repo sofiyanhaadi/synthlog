@@ -1,4 +1,7 @@
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 import typer
@@ -113,3 +116,18 @@ def test_unexpected_exception_propagates():
     result = runner.invoke(_wrapped_app(_raiser(RuntimeError("boom")), True), ["go"])
     assert result.exit_code != 0
     assert isinstance(result.exception, RuntimeError)
+
+
+def test_json_on_a_redirected_stdout_is_utf8(tmp_path):
+    # A pipe on Windows defaults to the ANSI code page; PYTHONIOENCODING simulates that anywhere.
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    env["PYTHONIOENCODING"] = "cp1252"
+    env["SYNTHLOG_HOME"] = str(tmp_path / "home")
+    code = "from synthlog.cli.main import app; app()"
+    args = ["profile", "show", "microsoft.windows.sysmon", "--json"]
+    done = subprocess.run(
+        [sys.executable, "-c", code, *args], capture_output=True, env=env, check=True
+    )
+    doc = json.loads(done.stdout.decode("utf-8"))  # raises if the bytes are cp1252
+    assert doc["ok"] is True
+    assert "®" in done.stdout.decode("utf-8")  # "Microsoft(R) Windows(R)" in the profile
