@@ -21,6 +21,13 @@ from synthlog.cli.main import app
 from synthlog.output.identity import is_local_address, missing_local, setup_hints
 from synthlog.output.syslog import SyslogSink, parse_syslog_uri
 
+# Most Linux and Windows hosts answer on all of 127.0.0.0/8; macOS answers only on 127.0.0.1
+# until aliases are added (`sudo ifconfig lo0 alias 127.0.0.2 up`, the same for .3).
+LOOPBACK_ALIASES = is_local_address("127.0.0.2") and is_local_address("127.0.0.3")
+needs_loopback_aliases = pytest.mark.skipif(
+    not LOOPBACK_ALIASES, reason="loopback aliases 127.0.0.2 and 127.0.0.3 are not configured"
+)
+
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "profiles"
 EXAMPLE = ROOT / "examples" / "workspaces" / "examplecorp"
@@ -180,6 +187,7 @@ def run_record(result) -> dict:
 # --- local address detection and hints -------------------------------------------------------
 
 
+@needs_loopback_aliases
 def test_loopback_aliases_are_local_and_documentation_addresses_are_not():
     assert is_local_address("127.0.0.1")
     assert is_local_address("127.0.0.2")
@@ -196,11 +204,17 @@ def test_setup_hints_are_text_per_os():
     assert any("netsh" in line for line in windows)
     linux = setup_hints(["10.0.0.11", "10.0.0.11"], platform="linux")
     assert linux == ["sudo ip addr add 10.0.0.11/<prefix> dev <nic>"]
+    macos = setup_hints(["127.0.0.2", "fd00::2"], platform="darwin")
+    assert macos == [
+        "sudo ifconfig <nic> inet 127.0.0.2 alias",
+        "sudo ifconfig <nic> inet6 fd00::2 alias",
+    ]
 
 
 # --- the syslog sink, bound per device -------------------------------------------------------
 
 
+@needs_loopback_aliases
 def test_udp_sink_sends_each_device_from_its_own_address():
     listener = UdpListener()
     sink = SyslogSink(parse_syslog_uri(f"syslog://127.0.0.1:{listener.port}?proto=udp"))
@@ -218,6 +232,7 @@ def test_udp_sink_sends_each_device_from_its_own_address():
     }
 
 
+@needs_loopback_aliases
 def test_tcp_sink_opens_one_connection_per_device_bound_to_its_address():
     listener = TcpListener()
     sink = SyslogSink(parse_syslog_uri(f"syslog://127.0.0.1:{listener.port}?proto=tcp"))
@@ -244,6 +259,7 @@ def test_bind_to_an_address_that_is_not_local_is_a_send_error():
 # --- fire --identity bind -------------------------------------------------------------------
 
 
+@needs_loopback_aliases
 def test_stream_fire_bind_shows_each_device_at_its_own_address(workspace):
     listener = UdpListener()
     result = fire(
@@ -284,6 +300,7 @@ def test_stream_fire_bind_shows_each_device_at_its_own_address(workspace):
     assert json.loads(result.stdout)["data"]["identity"] == "bind"
 
 
+@needs_loopback_aliases
 def test_stream_fire_bind_over_tcp(workspace):
     listener = TcpListener()
     result = fire(
@@ -322,6 +339,7 @@ def test_default_identity_sends_everything_from_this_machine(workspace):
     assert run_record(result)["identity"] == {"mode": "default"}
 
 
+@needs_loopback_aliases
 def test_single_profile_bind_uses_the_environment_file(workspace):
     write_env(
         workspace,
@@ -451,6 +469,7 @@ def test_bind_text_output_warns_once_for_stdout(workspace):
     assert result.output.count("--identity bind has no effect") == 1
 
 
+@needs_loopback_aliases
 def test_dry_run_shows_the_identity_plan_without_sending(workspace):
     result = fire(
         workspace,
@@ -512,6 +531,7 @@ def test_sources_of_one_device_must_agree_on_the_source_ip(workspace):
 # --- replay --identity bind -----------------------------------------------------------------
 
 
+@needs_loopback_aliases
 def test_replay_bind_sends_from_the_profile_device_address(workspace, tmp_path):
     source = tmp_path / "in.log"
     source.write_text("line one\nline two\nline three\n", encoding="utf-8")
@@ -546,6 +566,7 @@ def test_replay_bind_needs_a_profile(workspace, tmp_path):
 # --- doctor --identity ----------------------------------------------------------------------
 
 
+@needs_loopback_aliases
 def test_doctor_identity_reports_missing_aliases_with_exit_1(workspace):
     write_env(
         workspace,
@@ -578,6 +599,7 @@ def test_doctor_identity_text_lists_devices_and_hints(workspace):
     assert "<nic>" in result.output  # a placeholder: synthlog does not know the adapter
 
 
+@needs_loopback_aliases
 def test_doctor_identity_passes_when_all_addresses_are_local(workspace):
     write_env(
         workspace,
@@ -590,6 +612,7 @@ def test_doctor_identity_passes_when_all_addresses_are_local(workspace):
     assert all(r["local"] for r in data["identity"])
 
 
+@needs_loopback_aliases
 def test_doctor_identity_checks_a_stream(workspace):
     result = doctor(workspace, "--identity", "--stream", "two")
     assert result.exit_code == 0, result.stdout

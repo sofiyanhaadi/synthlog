@@ -64,13 +64,14 @@ and Wazuh has no Vision One rules.
 
 ## Python
 
-synthlog requires Python 3.11 or newer and is intended to work on 3.11, 3.12 and 3.13. It has
-been run on 3.11 so far.
+synthlog requires Python 3.11 or newer. CI runs the test suite on 3.11, 3.12 and 3.13.
 
 ## Operating systems
 
-Windows, Linux and macOS are intended to work. A test matrix on all three, with Python 3.11 to 3.13,
-is planned; it does not exist yet, so only Windows 11 is exercised today.
+CI runs the test suite on Windows, Linux and macOS (the GitHub-hosted `*-latest` runners), and a
+clean-clone job installs synthlog with `pipx` and runs the example scenario on Windows and Linux.
 
 `--identity bind` (sending each device from its own source IP) needs those addresses to exist
-on the sending machine. Check with `synthlog doctor --identity`.
+on the sending machine. Check with `synthlog doctor --identity`, which also prints the command
+that adds a missing address on your OS. Linux and Windows answer on all of `127.0.0.0/8`; macOS
+answers only on `127.0.0.1` until you add aliases (`sudo ifconfig lo0 alias 127.0.0.2 up`).

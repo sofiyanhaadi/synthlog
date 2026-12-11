@@ -46,6 +46,7 @@ def test_ci_matrix_and_steps():
         "Point SYNTHLOG_HOME at a runner temp folder",
         "Restore samples cache",
         "Fetch samples",
+        "Loopback aliases (macOS)",
         "Test",
     ]
     uses = [s["uses"] for s in job["steps"] if "uses" in s]

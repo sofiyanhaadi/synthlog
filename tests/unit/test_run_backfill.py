@@ -395,48 +395,60 @@ def test_synthetic_pool_entry_is_tallied_in_run_json(ws, tmp_path):
     assert manifest[0]["synthetic"]
 
 
-class Udp:
+class Tcp:
+    """A syslog TCP listener that accepts every connection the sink opens (newline framing).
+
+    TCP rather than UDP: a backfill sends as fast as it can, and a busy CI runner drops
+    loopback datagrams, so a UDP count would be flaky.
+    """
+
     def __init__(self) -> None:
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind(("127.0.0.1", 0))
-        self.sock.settimeout(0.2)
-        self.port = self.sock.getsockname()[1]
-        self.data: list[bytes] = []
+        self.server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.server.bind(("127.0.0.1", 0))
+        self.server.listen(8)
+        self.server.settimeout(0.2)
+        self.port = self.server.getsockname()[1]
+        self.chunks: list[bytes] = []
+        self._readers: list[threading.Thread] = []
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread = threading.Thread(target=self._accept, daemon=True)
         self._thread.start()
 
-    def _run(self) -> None:
+    def _accept(self) -> None:
         while not self._stop.is_set():
             try:
-                self.data.append(self.sock.recvfrom(65535)[0])
+                conn, _ = self.server.accept()
             except TimeoutError:
                 continue
             except OSError:
                 return
+            reader = threading.Thread(target=self._read, args=(conn,), daemon=True)
+            reader.start()
+            self._readers.append(reader)
+
+    def _read(self, conn: socket.socket) -> None:
+        with conn:
+            while chunk := conn.recv(65536):
+                self.chunks.append(chunk)
 
     def stop(self) -> list[bytes]:
         self._stop.set()
         self._thread.join(timeout=5)
-        try:
-            self.sock.settimeout(0)
-            while True:
-                self.data.append(self.sock.recvfrom(65535)[0])
-        except OSError:
-            pass
-        self.sock.close()
-        return self.data
+        for reader in self._readers:
+            reader.join(timeout=10)  # ends when the sink closes its connection
+        self.server.close()
+        return [line for line in b"".join(self.chunks).split(b"\n") if line]
 
 
 def test_syslog_sink_sends_log_lines_only_and_the_bundle_stays_local(ws):
-    listener = Udp()
+    listener = Tcp()
     try:
-        result = run_cli(ws, "--out", f"syslog://127.0.0.1:{listener.port}?proto=udp")
+        result = run_cli(ws, "--out", f"syslog://127.0.0.1:{listener.port}?proto=tcp")
         assert result.exit_code == 0, result.output
     finally:
-        datagrams = listener.stop()
-    assert len(datagrams) == 2647  # steps, red herrings and background
-    text = b"\n".join(datagrams).decode("utf-8")
+        lines = listener.stop()
+    assert len(lines) == 2647  # steps, red herrings and background
+    text = b"\n".join(lines).decode("utf-8")
     assert "evt-000001" not in text and "s1-exploit" not in text and "T1190" not in text
     assert "background" not in text and "benign" not in text
     bundle = bundle_of(ws)

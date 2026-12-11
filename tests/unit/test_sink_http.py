@@ -16,7 +16,14 @@ from synthlog.cli.main import app
 from synthlog.errors import InputError, SendError
 from synthlog.output import http as http_module
 from synthlog.output.http import HttpSink, parse_http_uri, wrap_line
+from synthlog.output.identity import is_local_address
 from synthlog.output.sinks import open_sink
+
+# macOS answers only on 127.0.0.1 until aliases are added (`sudo ifconfig lo0 alias 127.0.0.2 up`).
+LOOPBACK_ALIASES = is_local_address("127.0.0.2") and is_local_address("127.0.0.3")
+needs_loopback_aliases = pytest.mark.skipif(
+    not LOOPBACK_ALIASES, reason="loopback aliases 127.0.0.2 and 127.0.0.3 are not configured"
+)
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "profiles"
@@ -291,6 +298,7 @@ def test_backoff_waits_between_attempts():
 # --- bind -----------------------------------------------------------------------------------
 
 
+@needs_loopback_aliases
 def test_each_device_posts_from_its_own_local_address(receiver):
     sink = sink_for(receiver.url + "?batch=1")
     sink.configure({}, {"a": "127.0.0.2", "b": "127.0.0.3"})
@@ -392,6 +400,7 @@ def test_dry_run_with_an_http_target_connects_nowhere(library):
     )
 
 
+@needs_loopback_aliases
 def test_bind_with_http_sink_posts_each_device_from_its_address(library, receiver, tmp_path):
     import yaml
 

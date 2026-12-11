@@ -44,8 +44,9 @@ def missing_local(ips: Iterable[str]) -> list[str]:
 def setup_hints(ips: Iterable[str], platform: str | None = None) -> list[str]:
     """Commands that would add `ips` as aliases on this OS. Text only: synthlog never runs them.
 
-    They need administrator rights. Replace `<nic>` with the adapter name and `<prefix>` with
-    the subnet prefix length of the network the aliases belong to.
+    They need administrator rights. Replace `<nic>` with the adapter name (`lo0` for a
+    loopback address on macOS) and `<prefix>` with the subnet prefix length of the network the
+    aliases belong to.
     """
     platform = platform or sys.platform
     lines: list[str] = []
@@ -57,6 +58,9 @@ def setup_hints(ips: Iterable[str], platform: str | None = None) -> list[str]:
             )
             if ":" not in ip:
                 lines.append(f'cmd: netsh interface ipv4 add address "<nic>" {ip} <subnet-mask>')
+        elif platform == "darwin":
+            family = "inet6" if ":" in ip else "inet"
+            lines.append(f"sudo ifconfig <nic> {family} {ip} alias")
         else:
             lines.append(f"sudo ip addr add {ip}/<prefix> dev <nic>")
     return lines

@@ -64,6 +64,13 @@ jobs:
       - name: Fetch samples
         run: synthlog samples fetch
 
+      # macOS answers only on 127.0.0.1; the identity tests bind 127.0.0.2 and 127.0.0.3.
+      - name: Loopback aliases (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sudo ifconfig lo0 alias 127.0.0.2 up
+          sudo ifconfig lo0 alias 127.0.0.3 up
+
       - name: Test
         run: pytest -q
 
