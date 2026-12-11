@@ -58,7 +58,7 @@ def _original(name: str) -> dict:
 
 def test_profile_loads_and_references_are_consistent():
     profile = _load()
-    assert profile.id == "microsoft.windows.security" and profile.revision == 5
+    assert profile.id == "microsoft.windows.security" and profile.revision == 6
     assert not check_references(profile)
     assert profile.status in {"draft", "validated", "approved"}
     assert (profile.provenance.reviewed_by is None) == (profile.status != "approved")
@@ -167,8 +167,8 @@ def test_logon_types_come_from_the_samples():
 def test_failed_logon_codes_and_what_is_verified():
     pool = _load().pools["logon_failures"]
     by_sub = {i.model_extra["sub_status"]: i for i in pool}
-    assert by_sub["0xc0000064"].verified and "elastic-integrations@" in by_sub["0xc0000064"].source
-    assert not by_sub["0xc000006a"].verified  # documented, not in a sample
+    for sub in ("0xc0000064", "0xc000006a"):  # both read on the 4625 page of Microsoft Learn
+        assert by_sub[sub].verified and by_sub[sub].source.startswith("Microsoft Learn")
     assert {i.model_extra["status"] for i in pool} == {"0xc000006d"}
     seen = set()
     for line in _lines(300):

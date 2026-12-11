@@ -8,7 +8,7 @@ vendor: Check Point
 product: Check Point Firewall
 log_type: ips
 version_ref: R81
-revision: 1
+revision: 2
 status: approved
 description: Check Point IPS protection log. One line per exploit attempt prevented or detected by an IPS protection.
 provenance:
@@ -17,7 +17,7 @@ provenance:
     - synthlog:samples/checkpoint/firewall/ips-log4shell.log
   select: {protection_type: IPS}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: be3b363e7e22a56b08769ced5772a21c618c83ce5474d97255634c3914b0c16a}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 97dff82297f0883bc86fa482c37bc670daf814b30789a59729b43b8365d151ed}
 format:
   envelope:
     type: rfc5424
@@ -49,9 +49,9 @@ fields:
   - {name: attack, pool: protections, attr: attack, match: {cve: activity.cve}}
   - {name: attack_info, pool: protections, attr: attack_info, match: {cve: activity.cve}}
   - {name: confidence_level, type: int, pool: protections, attr: confidence_level, match: {cve: activity.cve}}
-  - {name: description_url, pool: protections, attr: description_url, match: {cve: activity.cve}, optional: true}
   - {name: dst, type: ip, from: activity.dst.ip}
-  - {name: http_host, from: activity.dst.ip}
+  # The host a client named: the server's FQDN in a scenario, its IP otherwise.
+  - {name: http_host, from: activity.dst.name}
   - {name: log_id, type: int, const: 2}
   - {name: method, enum: [GET, POST]}
   - {name: performance_impact, type: int, pool: protections, attr: performance_impact, match: {cve: activity.cve}}
@@ -62,7 +62,9 @@ fields:
   - {name: protection_name, pool: protections, attr: protection_name, match: {cve: activity.cve}}
   - {name: protection_type, const: IPS}
   - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
-  - {name: resource, from: activity.url, default: "/"}
+  # The full URL, as in the samples: scheme, host and path.
+  - {name: _path, internal: true, from: activity.url, default: "/"}
+  - {name: resource, template: "http://{http_host}{_path}"}
   - {name: rule_name, const: DMZ-IPS}
   - {name: rule_uid, const: "7e2d4c1a-3b5f-4a6e-9d8c-1f0e2a3b4c5d"}
   - {name: s_port, type: int, from: activity.src.port}
@@ -105,16 +107,20 @@ pools:
       weight: 3
       verified: true
       source: synthlog:samples/checkpoint/firewall/ips-log4shell.log
-    - attack: Scanner Enforcement Violation
-      attack_info: ZMap Security Scanner
-      protection_name: ZMap Security Scanner
-      protection_id: asm_dynamic_prop_SC_ZGRAB
-      description_url: SC_ZGRAB_help.html
-      severity: 3
+    # Synthetic: the name and id follow the pattern of the Log4Shell entry; not checked
+    # against Check Point's protection list.
+    - cve: CVE-2017-5638
+      attack: Content Protection Violation
+      attack_info: Apache Struts2 Content-Type Remote Code Execution (CVE-2017-5638)
+      protection_name: Apache Struts2 Content-Type Remote Code Execution (CVE-2017-5638)
+      protection_id: asm_dynamic_prop_CVE_2017_5638
+      severity: 4
       confidence_level: 5
-      performance_impact: 3
-      verified: true
-      source: elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-checkpoint.log
+      performance_impact: 2
+      weight: 1
+      verified: false
+      synthetic: true
+      source: synthetic
 edge_cases:
   - {field: user_agent, value: "${jndi:ldap://203.0.113.77:1389/Exploit}", source: "synthlog:samples/checkpoint/firewall/ips-log4shell.log"}
   - {field: __policy_id_tag, value: "product=VPN-1 & FireWall-1[db_tag={3C1B2A90-5E4D-4F3C-8B2A-1D0C9E8F7A6B};mgmt=CP-MGMT-01;date=1764460800;policy_name=DC_Policy]", source: "synthlog:samples/checkpoint/firewall/ips-log4shell.log"}

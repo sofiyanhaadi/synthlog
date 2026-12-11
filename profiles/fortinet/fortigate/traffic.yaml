@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: traffic
 version_ref: "FortiOS 7.4"
-revision: 3
+revision: 4
 status: approved
 description: FortiGate forward traffic log. Accepted, closed and denied sessions through a policy.
 provenance:
@@ -14,7 +14,7 @@ provenance:
     - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
   select: {type: traffic, subtype: forward}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 06e483c03790d44dfd6c64f9a2a4713be304cd1c0b2354b0a005220e1653a278}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 04d81c3d199bd4a3ce1b35b1d2d7f46a95e80f49b2dff6254ae696f1d5e85382}
 format:
   envelope:
     type: pri
@@ -46,10 +46,12 @@ fields:
   - {name: sessionid, type: int, gen: int, args: {min: 1000, max: 2000000000}}
   - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
   - {name: action, enum: [accept, close, deny]}
-  - {name: policyid, type: int, pool: policies, attr: policyid}
+  # The policy follows the direction of the session: the pool entry whose interface roles
+  # match srcintfrole and dstintfrole. Roles without an entry get the catch-all policy 99.
+  - {name: policyid, type: int, pool: policies, attr: policyid, match: {src_role: event.srcintfrole, dst_role: event.dstintfrole}, default: 99}
   - {name: policytype, const: policy}
-  - {name: poluuid, pool: policies, attr: poluuid}
-  - {name: policyname, pool: policies, attr: policyname}
+  - {name: poluuid, pool: policies, attr: poluuid, match: {src_role: event.srcintfrole, dst_role: event.dstintfrole}, default: "9a0b1c2d-3e4f-51ef-8a9b-0c1d2e3f4a5b"}
+  - {name: policyname, pool: policies, attr: policyname, match: {src_role: event.srcintfrole, dst_role: event.dstintfrole}, default: "Allow-Internal-Other"}
   - {name: service, from: activity.dst.port, map: {"80": HTTP, "443": HTTPS, "22": SSH, "3389": RDP, "53": DNS, "123": NTP}}
   - {name: srccountry, from: activity.src.country, default: Reserved}
   - {name: dstcountry, from: activity.dst.country, default: Reserved}
@@ -95,14 +97,21 @@ observes:
     event_type: forward_deny
 pools:
   policies:
-    - {policyid: 1, poluuid: "1c7e5a40-6d2b-51ef-8a3c-0e9f1b2c3d4a", policyname: "Allow-WAN-to-DMZ", verified: false}
-    - {policyid: 2, poluuid: "2d8f6b51-7e3c-51ef-9b4d-1fa02c3d4e5b", policyname: "Allow-Web-Services", verified: false}
+    # Lab policy names, one per direction (FortiGate interface roles lan, wan and dmz).
+    - {src_role: wan, dst_role: dmz, policyid: 1, poluuid: "1c7e5a40-6d2b-51ef-8a3c-0e9f1b2c3d4a", policyname: "Allow-WAN-to-DMZ", verified: false}
+    - {src_role: lan, dst_role: wan, policyid: 2, poluuid: "2d8f6b51-7e3c-51ef-9b4d-1fa02c3d4e5b", policyname: "Allow-LAN-to-Internet", verified: false}
+    - {src_role: lan, dst_role: dmz, policyid: 3, poluuid: "3e9a7c62-8f4d-51ef-ac5e-20b13d4e5f6c", policyname: "Allow-LAN-to-DMZ", verified: false}
+    - {src_role: dmz, dst_role: wan, policyid: 4, poluuid: "4fab8d73-905e-51ef-bd6f-31c24e5f6a7d", policyname: "Allow-DMZ-to-Internet", verified: false}
+    - {src_role: dmz, dst_role: lan, policyid: 5, poluuid: "50bc9e84-a16f-51ef-8e70-42d35f6a7b8e", policyname: "Allow-DMZ-to-LAN-Services", verified: false}
+    - {src_role: lan, dst_role: lan, policyid: 6, poluuid: "61cdaf95-b270-51ef-9f81-53e46a7b8c9f", policyname: "Allow-LAN-to-LAN", verified: false}
 edge_cases:
-  - {field: service, value: "udp/12302", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
-  - {field: service, value: "tcp/7680", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
-  - {field: policyname, value: pol1, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-unsanitized.log"}
-  - {field: devname, value: foo, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-unsanitized.log"}
-  - {field: devid, value: bar, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-unsanitized.log"}
+  # A port without a named service, written as proto/port.
+  - {field: service, value: "udp/40123", source: generic}
+  - {field: service, value: "tcp/8013", source: generic}
+  - {field: policyname, value: p1, source: generic}
+  # A device name and id that are not FortiGate-like (Wazuh then picks the v6 decoder).
+  - {field: devname, value: lab-fw, source: generic}
+  - {field: devid, value: TESTDEVICE, source: generic}
   - {field: policyname, value: "a \"quoted\" name=with equals", source: generic}
 validation:
   # Wazuh picks v5 when devname is present and devid starts with FG (real serials do), and

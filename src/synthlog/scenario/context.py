@@ -11,8 +11,10 @@ makes them up (`env/lab_default.py`); here they come from the environment:
   or the host's owner), with the AD domain of the organization.
 - `activity`: every scalar attribute of the activity, `outcome` as the observing device saw it,
   and the endpoints of `net.*` and `host.network` as `src.ip`, `src.host`, `src.country`,
-  `src.port`, `dst.ip`, `dst.host`, `dst.country` and `dst.port`. The source port of a network
-  activity is an ephemeral port drawn per occurrence, so every device records the same one.
+  `src.port`, `dst.ip`, `dst.host`, `dst.country` and `dst.port`. `src.name` and `dst.name` are
+  the FQDN of an environment host, or the IP of any other address (the host part of a URL).
+  The source port of a network activity is an ephemeral port drawn per occurrence, so every
+  device records the same one.
 """
 
 from __future__ import annotations
@@ -235,6 +237,7 @@ class ScenarioContext:
         host = self._hosts.get((endpoint.host or "").lower())
         ip = host.ip if host is not None else str(endpoint.ip)
         out[f"{side}.ip"] = ip
+        out[f"{side}.name"] = self.fqdn(host) if host is not None else ip
         if host is not None:
             out[f"{side}.host"] = host.name
             if host.owner:

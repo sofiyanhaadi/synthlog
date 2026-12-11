@@ -19,8 +19,6 @@
 # ('-'), so it is written here with the user's name (the parent runs under the same account).
 #
 # Known differences from the samples:
-# - UtcTime: Sysmon writes three fraction digits; the engine has no millisecond format, so
-#   `%f` writes six. The shape check classes both as the same string shape.
 # - ProcessGuid, LogonGuid and ParentProcessGuid: random version-4 UUIDs in braces, not Sysmon's
 #   own GUID layout (the samples have `{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}` text, same shape).
 # - Hashes: SHA1 only, as in the samples (the activity has no other hash).
@@ -38,7 +36,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: sysmon
 version_ref: Sysmon event schema of the samples (event 1 and 3 version 5, event 11 version 2)
-revision: 2
+revision: 3
 status: approved
 description: Sysmon events as XML, one per line, from an EXAMPLECORP endpoint (process create, network connect, file create).
 provenance:
@@ -46,7 +44,7 @@ provenance:
     - elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json
     - synthlog:samples/windows/sysmon/11-file-create.json
   authored_by: {agent: claude-code, model: claude-haiku-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 5d2bdcde0b19d7b6cba84bf930b0541def2eb03e7526337af74ed6025858be24}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 9a76cffd490cb7a3317820b402b347a714a8894c97582179cc2b27e914649d35}
 format:
   name: xml
   envelope: {type: none}
@@ -89,7 +87,7 @@ fields:
   - {name: e1._lguid, internal: true, gen: uuid}
   - {name: e1._parent_guid, internal: true, gen: uuid}
   - {name: e1.RuleName, const: "-"}
-  - {name: e1.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%f"}
+  - {name: e1.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%L"}
   - {name: e1.ProcessGuid, template: "{{e1._pguid}}"}
   - {name: e1.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
   - {name: e1.Image, from: activity.image}
@@ -116,7 +114,7 @@ fields:
   - {name: e3._domain, internal: true, from: user.domain}
   - {name: e3._pguid, internal: true, gen: uuid}
   - {name: e3.RuleName, const: ""}
-  - {name: e3.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%f"}
+  - {name: e3.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%L"}
   - {name: e3.ProcessGuid, template: "{{e3._pguid}}"}
   - {name: e3.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
   - {name: e3.Image, from: activity.image}
@@ -138,7 +136,7 @@ fields:
   - {name: e11._domain, internal: true, from: user.domain}
   - {name: e11._pguid, internal: true, gen: uuid}
   - {name: e11.RuleName, const: "-"}
-  - {name: e11.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%f"}
+  - {name: e11.UtcTime, gen: time.utc, fmt: "%Y-%m-%d %H:%M:%S.%L"}
   - {name: e11.ProcessGuid, template: "{{e11._pguid}}"}
   - {name: e11.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
   - {name: e11.Image, from: activity.image}
@@ -180,9 +178,9 @@ pools:
       integrity_level: High
       verified: false
       source: "no version resource assumed (Sysmon writes '-'), not in a sample"
-  # Port names by port. 443 is in the Elastic network sample; the others are the IANA names.
+  # Port names by port: the IANA service names, as Sysmon writes them.
   destination_ports:
-    - {port: "443", name: https, verified: true, source: elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json}
+    - {port: "443", name: https, verified: false, source: "IANA service name, not in a sample"}
     - {port: "80", name: http, verified: false, source: "IANA service name, not in a sample"}
     - {port: "22", name: ssh, verified: false, source: "IANA service name, not in a sample"}
     - {port: "3389", name: ms-wbt-server, verified: false, source: "IANA service name, not in a sample"}
@@ -194,13 +192,15 @@ validation:
   wazuh:
     # Same check as the Windows Security profile: /logtest decodes the wazuh_eventchannel line as
     # json, and each expected rule is read from GET /rules and its field conditions are tested
-    # against those decoded fields (its if_sid parents are not followed).
+    # against those decoded fields, together with the conditions of its if_sid parents up to the
+    # root rule (decoded_as, if_group and frequency rules cannot be checked this way).
     representation: wazuh_eventchannel
     decoder: json
     fields: [win.system.providerName, win.system.channel, win.system.eventID, win.eventdata.image]
     rules_check: definition
-    # Rule IDs per Sysmon event ID, from memory of the Wazuh 4.x Sysmon rules; NOT verified yet.
-    # The user's `profile validate --wazuh` reads them from GET /rules and confirms or corrects them.
+    # Rule IDs per Sysmon event ID in the Wazuh 4.x Sysmon ruleset. Not confirmed from this file:
+    # `profile validate --wazuh` reads each one from GET /rules and fails if it is missing or its
+    # conditions do not match the decoded event.
     rules:
       "1": "61603"  # Sysmon - Event 1: Process creation (unverified)
       "3": "61605"  # Sysmon - Event 3: Network connection (unverified)

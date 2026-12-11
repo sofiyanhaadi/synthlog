@@ -129,7 +129,7 @@ def test_broken_files_become_error_entries(ws):
 def test_overrides_are_marked_when_they_shadow_the_library(ws, library):
     (ws / "profiles").mkdir(exist_ok=True)
     shadow = (library / "fortinet" / "fortigate" / "traffic.yaml").read_bytes().decode()
-    shadow = shadow.replace("revision: 3", "revision: 9", 1)
+    shadow = shadow.replace("revision: 4", "revision: 9", 1)
     (ws / "profiles" / "traffic.yaml").write_bytes(shadow.encode())
     (ws / "profiles" / "broken.yaml").write_text("id: [\n", encoding="utf-8")
     data = jrun("-w", "examplecorp", "workspace", "show")
@@ -167,7 +167,7 @@ def test_library_profile_changed_since_the_last_run(ws, library):
     # a workspace override with the same id wins and counts as a change too
     (ws / "profiles").mkdir(exist_ok=True)
     shutil.copyfile(library / "fortinet" / "fortigate" / "traffic.yaml", ws / "profiles" / "t.yaml")
-    _edit(ws / "profiles" / "t.yaml", "revision: 3", "revision: 5")
+    _edit(ws / "profiles" / "t.yaml", "revision: 4", "revision: 5")
     changes = {
         c["id"]: c for c in jrun("-w", "examplecorp", "workspace", "show")["profile_changes"]
     }

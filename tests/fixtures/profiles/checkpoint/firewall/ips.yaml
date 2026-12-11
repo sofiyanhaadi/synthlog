@@ -111,16 +111,18 @@ pools:
       weight: 3
       verified: true
       source: synthlog:samples/checkpoint/firewall/ips-log4shell.log
-    - attack: Scanner Enforcement Violation
-      attack_info: ZMap Security Scanner
-      protection_name: ZMap Security Scanner
-      protection_id: asm_dynamic_prop_SC_ZGRAB
-      description_url: SC_ZGRAB_help.html
-      severity: 3
+    - cve: CVE-2017-5638
+      attack: Content Protection Violation
+      attack_info: Apache Struts2 Content-Type Remote Code Execution (CVE-2017-5638)
+      protection_name: Apache Struts2 Content-Type Remote Code Execution (CVE-2017-5638)
+      protection_id: asm_dynamic_prop_CVE_2017_5638
+      severity: 4
       confidence_level: 5
-      performance_impact: 3
-      verified: true
-      source: elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-checkpoint.log
+      performance_impact: 2
+      weight: 1
+      verified: false
+      synthetic: true
+      source: synthetic
 edge_cases:
   - {field: user_agent, value: "${jndi:ldap://203.0.113.77:1389/Exploit}", source: "synthlog:samples/checkpoint/firewall/ips-log4shell.log"}
   - {field: __policy_id_tag, value: "product=VPN-1 & FireWall-1[db_tag={3C1B2A90-5E4D-4F3C-8B2A-1D0C9E8F7A6B};mgmt=CP-MGMT-01;date=1764460800;policy_name=DC_Policy]", source: "synthlog:samples/checkpoint/firewall/ips-log4shell.log"}

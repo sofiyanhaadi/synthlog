@@ -23,6 +23,7 @@ _USER_AGENTS = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/118.0",
 )
 _DST_PORTS = (80, 443, 22, 3389)
+_WEB_PORTS = (80, 443)
 
 
 _POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -58,15 +59,34 @@ def process_activity(rng: random.Random, user: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def synthetic_activity(rng: random.Random) -> dict[str, Any]:
+def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, Any]:
+    """A `net.*` activity between a documentation-range client and a lab server.
+
+    Only web connections (port 80 or 443) carry a URL and a user agent. With `exploit` (a
+    profile that observes `net.exploit`, such as an IPS log) the port is always a web port, so
+    a web exploit signature is never logged against SSH or RDP. `dst.name` is the address a
+    client would use for the server: the IP, as no host name is known here.
+    """
+    src_ip = f"198.51.100.{rng.randint(1, 254)}"
+    dst_ip = f"10.10.50.{rng.randint(1, 254)}"
+    src_port = rng.randint(32768, 60999)
+    port = rng.choice(_WEB_PORTS if exploit else _DST_PORTS)
+    url, agent = rng.choice(_URLS), rng.choice(_USER_AGENTS)
+    web = port in _WEB_PORTS
     return {
-        "src.ip": f"198.51.100.{rng.randint(1, 254)}",
-        "dst.ip": f"10.10.50.{rng.randint(1, 254)}",
-        "src.port": rng.randint(32768, 60999),
-        "dst.port": rng.choice(_DST_PORTS),
+        "src.ip": src_ip,
+        "dst.ip": dst_ip,
+        "dst.name": dst_ip,
+        "src.port": src_port,
+        "dst.port": port,
         "proto": "tcp",
-        "url": rng.choice(_URLS),
-        "user_agent": rng.choice(_USER_AGENTS),
+        "url": url if web else None,
+        "user_agent": agent if web else None,
         "outcome": None,
         "cve": None,
     }
+
+
+def observes_exploit(profile: Any) -> bool:
+    """True when the profile logs `net.exploit` (its Mode 1 activity then uses a web port)."""
+    return any(o.activity == "net.exploit" for o in getattr(profile, "observes", []))

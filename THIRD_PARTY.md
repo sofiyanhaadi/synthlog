@@ -8,21 +8,20 @@ what is in the repository.
 | Name | URL | License | Pinned version | How synthlog uses it | In this repository |
 |---|---|---|---|---|---|
 | EvidenceForge (Cisco Talos) | https://github.com/Cisco-Talos/EvidenceForge | MIT | none (design concepts only) | Inspired the activity-first scenario model, observation routing and the ground-truth bundle. No code, text or data is used. | No |
-| elastic/integrations | https://github.com/elastic/integrations | Elastic License 2.0, except files or folders that state another license | commit `7500e6561f49711a3e801cfc60e8dc80d80f8e4a` | Pipeline-test sample logs are downloaded at runtime by `synthlog samples fetch` into `$SYNTHLOG_HOME/samples/`, with the upstream `LICENSE.txt` and a `SOURCE.md` (URL, commit, download date). Profiles are built from them and checked against them (`profile validate`). | No sample file; short field values (see note) |
+| elastic/integrations | https://github.com/elastic/integrations | Elastic License 2.0, except files or folders that state another license | commit `7500e6561f49711a3e801cfc60e8dc80d80f8e4a` | Pipeline-test sample logs are downloaded at runtime by `synthlog samples fetch` into `$SYNTHLOG_HOME/samples/`, with the upstream `LICENSE.txt` and a `SOURCE.md` (URL, commit, download date). Profiles are built from them and checked against them (`profile validate`). | No sample content (see note) |
 | Windows and Sysmon event message templates (Microsoft) | none (read from an installed system) | Microsoft's text; no separate license | Windows Security auditing events 4624, 4625, 4648, 4672, 4720; Sysmon events 1 (v5), 3 (v5), 11 (v2) | `src/synthlog/data/windows_messages.json` holds the message templates of these events and the `%%n` parameter strings they use, read with `wevtutil`. They fill the `message` field of the Wazuh EventChannel representation, the same text Windows writes for each event. | Yes: that file, and the rendered text in `samples/windows/wazuh_eventchannel/` and in test output |
 | FortiGuard Encyclopedia (Fortinet) | https://www.fortiguard.com/encyclopedia | Fortinet's terms of use | pages read on 9 December 2026 | IPS signature names, IDs, CVEs and risk ratings in the FortiGate IPS profile, each entry with the URL of its page. No page text is copied. | Yes: identifiers only, in `profiles/fortinet/fortigate/utm_ips.yaml` |
 | Wazuh | https://wazuh.com | GPLv2 | tested with 4.9.0 via the `/logtest` API and syslog; decoder and rule names checked against the 4.14 ruleset | Test target only. `profile validate --wazuh` sends rendered lines to a manager's API and reads which decoder matched. No Wazuh file, decoder or rule text is included. | No |
 
-Note on elastic/integrations: the repository holds no sample file from that project. It holds:
-
-- facts derived from the upstream package metadata, namely a list of package and sample file
-  names (`src/synthlog/samples/manifest.json`) and a catalog of product names mapped to SOC
-  domains (`src/synthlog/catalog/data/soc_mapping.csv`);
-- short field values taken from single sample lines, in the profiles, their test fixtures and
-  the golden test output: vendor identifiers (IPS signature and protection names, a Vision One
-  detection model with its one-line description, Windows status codes), placeholder policy
-  names and ids, and a few edge-case strings that test value escaping. Each such value records
-  its sample as `elastic-integrations@7500e656:<path>`.
+Note on elastic/integrations: the repository holds no sample content from that project. It
+holds facts derived from the upstream package metadata, namely a list of package and sample
+file names (`src/synthlog/samples/manifest.json`) and a catalog of product names mapped to SOC
+domains (`src/synthlog/catalog/data/soc_mapping.csv`). Field values in the profiles and test
+fixtures are written for synthlog, taken from synthlog's own samples, or read from the vendor
+(FortiGuard, Microsoft Learn); a value that no vendor source confirms is marked
+`synthetic: true`. One Vision One detection model name, "Credential Dumping via Mimikatz", was
+first seen in those samples; synthlog keeps it as a plain description of the activity, with its
+own alert text.
 
 Each profile also records where its samples came from as `source@version:path`, for example
 `elastic-integrations@7500e656:packages/...` for a downloaded sample or `synthlog:samples/...`

@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: utm/ips
 version_ref: "FortiOS 7.4"
-revision: 4
+revision: 5
 status: approved
 description: FortiGate IPS signature log. One line per detected or blocked IPS signature hit.
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
   select: {type: utm, subtype: ips}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 5a5dd15d1350a606967003def97bb07872eec3cc0f98ec97f2e8689bc58bdbbb}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 5a75b638e156625146e4d5c5c481c882a96c05ef197495760880c14361191fbd}
 format:
   envelope:
     type: pri
@@ -57,7 +57,8 @@ fields:
   - {name: attack, pool: ips_signatures, attr: name, match: {cve: activity.cve}}
   - {name: srcport, type: int, from: activity.src.port}
   - {name: dstport, type: int, from: activity.dst.port}
-  - {name: hostname, from: activity.dst.ip}
+  # The host a client named: the server's FQDN in a scenario, its IP otherwise.
+  - {name: hostname, from: activity.dst.name}
   - {name: url, from: activity.url, default: "/"}
   - {name: agent, from: activity.user_agent, optional: true}
   - {name: httpmethod, enum: [GET, POST], optional: true}
@@ -96,31 +97,6 @@ pools:
       weight: 3
       verified: true
       source: synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
-    - name: Adobe.Flash.newfunction.Handling.Code.Execution
-      id: 23305
-      severity: critical
-      msg: "applications3: Adobe.Flash.newfunction.Handling.Code.Execution,"
-      crscore: 50
-      craction: 4096
-      verified: true
-      source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-7-4.log
-    - name: HTTP.X-Forwarded-For.Header.XSS
-      id: 55823
-      severity: high
-      msg: "web_misc: HTTP.X-Forwarded-For.Header.XSS"
-      crscore: 30
-      craction: 8192
-      forwardedfor: "abcd0e.xff\"></script><script>alert(document.domain);</script>"
-      verified: true
-      source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log
-    - name: PHP.CGI.Argument.Injection
-      id: 31752
-      severity: high
-      msg: "web_server: PHP.CGI.Argument.Injection"
-      crscore: 30
-      craction: 8192
-      verified: true
-      source: elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
     # Seed from FortiGuard Encyclopedia (checked in a browser, 9 December 2026): name, id, CVE and
     # severity are FortiGuard's (severity from the Risk rating, 5 = critical, 4 = high). Not seen on
     # those pages: the `msg` group prefix (assumed: web_server for web-facing targets, applications3
@@ -281,14 +257,15 @@ pools:
       source: https://www.fortiguard.com/encyclopedia/ips/45752
   policies:
     - {policyid: 12, poluuid: "5b2f7c1e-8d3a-51ef-9c4b-0a1b2c3d4e5f", profile: dmz-server-protect, verified: true, source: "synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log"}
-    - {policyid: 11, poluuid: "07689140-fad1-4833-93ff-a5fcfbdc3041", profile: Profile1, verified: true, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log"}
-    - {policyid: 222, poluuid: "abcdef00-1234-5678-9012-aabbccddeeff", profile: dps.ips.outbound, verified: true, source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
+    # FortiOS built-in IPS sensor names; policy ids and UUIDs are lab values.
+    - {policyid: 14, poluuid: "6d1e2f3a-4b5c-51ef-8d6e-7f8091a2b3c4", profile: protect_http_server, verified: false, source: "FortiOS built-in IPS sensor"}
+    - {policyid: 15, poluuid: "7e2f3a4b-5c6d-51ef-9e7f-8091a2b3c4d5", profile: high_security, verified: false, source: "FortiOS built-in IPS sensor"}
 edge_cases:
   - {field: url, value: "/a?b=\"quoted\"&c=%00", source: generic}
-  - {field: url, value: "/%70%68%70%70%61%74%68/%70%68%70?%2d%64+%61%6c%6c%6f%77%5f%75%72%6c%5f%69%6e%63%6c%75%64%65%3d%6f%6e+%2d%64+%73%61%66%65%5f%6d%6f%64%65%3d%6f%66%66", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log"}
-  - {field: msg, value: "Administrator admin logged in successfully from https(192.0.2.10) a=b \"quoted\" c=", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-kv-edge.log"}
-  - {field: msg, value: "unterminated value with key=value inside", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-kv-edge.log"}
-  - {field: forwardedfor, value: "abcd0e.xff\"></script><script>alert(document.domain);</script>", source: "elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet-fix.log"}
+  - {field: url, value: "/static%2Fapp.js?v=%31%32&q=a%20b", source: generic}
+  - {field: msg, value: "login from 192.0.2.10 key=value \"quoted\" end=", source: generic}
+  - {field: msg, value: "value with key=value inside and no closing quote", source: generic}
+  - {field: forwardedfor, value: "198.51.100.9, \"quoted\" <tag>", source: generic}
 validation:
   # Wazuh picks v5 when devname is present and devid starts with FG (real serials do), and
   # v6 otherwise (e.g. anonymized samples with devid="MYDEVID"). Both are FortiGate decoders.

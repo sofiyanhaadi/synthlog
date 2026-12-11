@@ -190,9 +190,9 @@ pools:
       image: 'C:\Windows\system32\cmd.exe'
       verified: false
       source: "the path in the activity's parent command line; a sample has the path as an Image"
-  # Port names by port. 443 is in the Elastic network sample; the others are the IANA names.
+  # Port names by port: the IANA service names.
   destination_ports:
-    - {port: "443", name: https, verified: true, source: elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json}
+    - {port: "443", name: https, verified: false, source: "IANA service name, not in a sample"}
     - {port: "80", name: http, verified: false, source: "IANA service name, not in a sample"}
     - {port: "22", name: ssh, verified: false, source: "IANA service name, not in a sample"}
     - {port: "3389", name: ms-wbt-server, verified: false, source: "IANA service name, not in a sample"}

@@ -136,16 +136,18 @@ event_types:
 pools:
   models:
     - model: Credential Dumping via Mimikatz
-      description: A user obtained account logon information that can be used to access remote systems via Mimikatz.
-      score: 64
+      description: Mimikatz ran with commands that read logon credentials from LSASS memory on the host.
+      score: 70
       severity: high
-      rule_name: Potential Credential Dumping via Mimikatz
-      f1_name: Possible Credential Dumping via Mimikatz
-      f1_mitre: "V9.T1123.001,V9.T1124.002,V9.T1125"
-      f2_name: Possible Credential Dumping via Mimikatz
-      f2_mitre: "V9.T1123.001,V9.T1124.002,V9.T1125"
-      verified: true
-      source: elastic-integrations@7500e656:packages/trend_micro_vision_one/data_stream/alert/_dev/test/pipeline/test-pipeline-alert.log
+      rule_name: Mimikatz Credential Dumping Commands
+      f1_name: Mimikatz Command Line Detected
+      f1_mitre: V9.T1003.001
+      f1_event_type: TELEMETRY_PROCESS
+      f2_name: LSASS Memory Read by Credential Tool
+      f2_mitre: V9.T1003.001
+      synthetic: true
+      verified: false
+      source: synthetic
     - model: Suspicious Encoded PowerShell Spawned by Office Application
       description: Microsoft Word spawned a hidden PowerShell process with an encoded command that downloads and runs a remote script. This is common in macro-based malware delivery.
       score: 72

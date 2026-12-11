@@ -25,7 +25,7 @@ START = datetime(2026, 11, 30, 7, 0, tzinfo=UTC)
 NS = {"e": "http://schemas.microsoft.com/win/2004/08/events/event"}
 PROVIDER = "Microsoft-Windows-Sysmon"
 SEVEN = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}Z$")
-UTC_TIME = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{6}$")  # Sysmon writes 3 digits
+UTC_TIME = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$")  # three digits, as Sysmon
 GUID = re.compile(r"^\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}$")
 PORT_NAMES = {"443": "https", "80": "http", "22": "ssh", "3389": "ms-wbt-server"}
 # the Elastic reference of the profile; a test copy of it is written by `samples`
@@ -200,7 +200,7 @@ def _samples(tmp_path: Path, synthlog_home) -> Path:
 
 def test_profile_loads_and_references_are_consistent():
     profile = _load()
-    assert profile.id == "microsoft.windows.sysmon" and profile.revision == 2
+    assert profile.id == "microsoft.windows.sysmon" and profile.revision == 3
     assert not check_references(profile)
     assert profile.status in {"draft", "validated", "approved"}
     assert profile.log_type == "sysmon"

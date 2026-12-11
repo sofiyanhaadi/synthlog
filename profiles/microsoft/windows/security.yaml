@@ -31,7 +31,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: security
 version_ref: Windows Server 2012 R2 Security audit schema (4624 v1; 4625, 4648, 4672, 4720 v0)
-revision: 5
+revision: 6
 status: approved
 description: Windows Security audit events as XML, one per line, from an EXAMPLECORP endpoint (logon, failed logon, explicit credentials, special privileges, user created).
 provenance:
@@ -41,7 +41,7 @@ provenance:
     - synthlog:samples/windows/security/4672-special-privileges.json
     - synthlog:samples/windows/security/4720-user-created.json
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 1692b608836008c86ff7359b8f7b93d950c652b141ed2fd6fb91f805dbe116c5}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: a81fb8317210b25add81f368bac194d1965e5df2c96f91d98d48c0be6ab852ec}
 format:
   name: xml
   envelope: {type: none}
@@ -233,21 +233,22 @@ event_types:
     include: ["System.*", "e4720.*"]
     set: {System.EventID: 4720, System.Version: 0, System.Task: 13824}
 pools:
-  # Status and SubStatus of 4625. 0xc000006d (logon failure) with 0xc0000064 (no such user) is
-  # in the Elastic sample. 0xc000006a (wrong password) is the documented Windows value; no
-  # sample has it.
+  # Status and SubStatus of 4625: 0xc000006d (logon failure) with 0xc0000064 (no such user) or
+  # 0xc000006a (wrong password), from the Status and Sub Status table of the 4625 page on
+  # Microsoft Learn (read 11 December 2026). %%2313 is the Failure Reason parameter "Unknown
+  # user name or bad password." in the Windows parameter table (data/windows_messages.json).
   logon_failures:
     - kind: unknown_user
       status: "0xc000006d"
       sub_status: "0xc0000064"
       reason: "%%2313"
       verified: true
-      source: elastic-integrations@7500e656:packages/windows/data_stream/forwarded/_dev/test/pipeline/test-security-windows2012r2-logon.json
+      source: "Microsoft Learn, event 4625 (An account failed to log on), Status and Sub Status codes"
     - kind: bad_password
       status: "0xc000006d"
       sub_status: "0xc000006a"
       reason: "%%2313"
-      verified: false
+      verified: true
       source: "Microsoft Learn, event 4625 (An account failed to log on), Status and Sub Status codes"
   privilege_sets:
     - privileges: "SeSecurityPrivilege\n\t\t\tSeBackupPrivilege\n\t\t\tSeRestorePrivilege\n\t\t\tSeTakeOwnershipPrivilege\n\t\t\tSeDebugPrivilege\n\t\t\tSeSystemEnvironmentPrivilege\n\t\t\tSeLoadDriverPrivilege\n\t\t\tSeImpersonatePrivilege\n\t\t\tSeDelegateSessionUserImpersonatePrivilege"

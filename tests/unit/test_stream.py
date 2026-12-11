@@ -422,6 +422,9 @@ def test_every_approved_profile_with_edge_cases_is_covered():
 # reference taken from a real sample decides whether that is a break, so these stay a finding.
 NL = chr(10)
 QUOTING_FINDING = {"panw.panos.threat", "panw.panos.traffic"}
+# A key only edge cases write: FortiGate `forwardedfor` is in real IPS samples (requests with an
+# X-Forwarded-For header), but no pool entry of the profile sets it.
+EDGE_ONLY_KEYS = {"fortinet.fortigate.utm_ips"}
 
 
 def _reference(profile: Profile, tmp_path: Path, extra: list[str] | None = None) -> Path:
@@ -458,9 +461,11 @@ def test_lines_with_100_percent_edge_cases_pass_the_shape_check(profile_id, tmp_
     PAN-OS edge values with a comma or quote are CSV-quoted in a column the samples write bare;
     the shape check accepts that, since CSV must quote such a value. The PAN-OS profiles also
     put edge values into columns their plain output leaves empty (src_user), which real samples
-    fill; for them the synthetic reference includes other edged lines, as a real one would.
+    fill; for them, and for a key only edge cases write, the synthetic reference includes other
+    edged lines, as a real one would.
     """
-    result = _check_edged(profile_id, tmp_path, with_quoted_variants=profile_id in QUOTING_FINDING)
+    variants = profile_id in QUOTING_FINDING | EDGE_ONLY_KEYS
+    result = _check_edged(profile_id, tmp_path, with_quoted_variants=variants)
     assert result.passed and not result.issues
 
 

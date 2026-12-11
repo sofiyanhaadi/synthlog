@@ -41,7 +41,7 @@ def _pairs(line: str):
 @pytest.mark.parametrize("profile_id", IDS)
 def test_profile_loads_and_references_are_consistent(profile_id):
     profile = _load(profile_id)
-    assert profile.id == profile_id and profile.revision == 1
+    assert profile.id == profile_id and profile.revision == 2
     assert not check_references(profile)
     assert profile.status in {"validated", "approved"}
     assert profile.version_ref == "R81"
@@ -65,7 +65,10 @@ def test_provenance_and_pool_sources_are_shareable_refs(profile_id):
     assert all(SAMPLE_REF_RE.match(r) for r in refs)
     for items in profile.pools.values():
         for item in items:
-            assert item.verified and item.source in refs
+            # a value from a sample, or one marked synthetic (no vendor source checked)
+            assert (item.verified and item.source in refs) or (
+                item.synthetic and not item.verified and item.source == "synthetic"
+            )
     for case in profile.edge_cases:
         assert case.source == "generic" or SAMPLE_REF_RE.match(case.source)
 
@@ -118,7 +121,7 @@ def test_firewall_event_types_cover_accept_drop_reject():
     }
 
 
-def test_ips_pool_holds_only_verified_sample_entries():
+def test_ips_pool_holds_the_sample_entry_and_one_marked_synthetic():
     profile = _load("checkpoint.firewall.ips")
     pool = profile.pools["protections"]
     assert len(pool) == 2
@@ -129,7 +132,8 @@ def test_ips_pool_holds_only_verified_sample_entries():
         "Apache Log4j Remote Code Execution (CVE-2021-44228)"
     )
     other = next(i for i in pool if i is not log4shell)
-    assert other.source.startswith("elastic-integrations@") and "cve" not in other.model_extra
+    assert other.synthetic and not other.verified and other.source == "synthetic"
+    assert other.model_extra["cve"] == "CVE-2017-5638"
 
 
 def test_ips_lines_carry_protection_and_action():
@@ -157,9 +161,7 @@ def test_ips_shape_check_against_the_bundled_sample():
     """Elastic samples are not available in tests; the repo's own sample is."""
     profile = _load("checkpoint.firewall.ips")
     provenance = profile.provenance.model_copy(update={"samples": [BUNDLED_REF]})
-    # `description_url` comes from the ZMap pool entry, whose sample is an Elastic line
-    fields = [f for f in profile.fields if f.name != "description_url"]
-    local = profile.model_copy(update={"provenance": provenance, "fields": fields})
+    local = profile.model_copy(update={"provenance": provenance})
     result = check_shape(local, "ips.yaml", ROOT / "no-such-samples-dir")
     assert result.passed and result.samples[0].selected == 1
 

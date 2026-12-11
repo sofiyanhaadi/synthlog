@@ -177,16 +177,19 @@ pools:
       weight: 3
       verified: true
       source: synthlog:samples/panw/panos/threat-vulnerability-log4shell.log
-    - name: Potential HTML Evasion Technique Detected in HTTP Response
-      id: 91883
-      threatid: Potential HTML Evasion Technique Detected in HTTP Response(91883)
-      severity: low
-      category: protocol-anomaly
-      url_category: ua-generic
-      direction: server-to-client
-      content_version: AppThreat-8883-8920
-      verified: true
-      source: elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-threat-sample.log
+    - cve: CVE-2017-5638
+      name: Apache Struts Jakarta Multipart Parser Remote Code Execution Vulnerability
+      id: 99999901
+      threatid: Apache Struts Jakarta Multipart Parser Remote Code Execution Vulnerability(99999901)
+      severity: critical
+      category: code-execution
+      url_category: any
+      direction: client-to-server
+      content_version: AppThreat-9012-9655
+      weight: 1
+      synthetic: true
+      verified: false
+      source: synthetic
 edge_cases:
   - {field: misc, value: "example.com/search?q=a,b&note=\"quoted\"", source: generic}
   - {field: user_agent, value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0 Safari/537.36", source: generic}

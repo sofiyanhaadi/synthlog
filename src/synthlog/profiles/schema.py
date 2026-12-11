@@ -8,7 +8,7 @@ item attribute (`pool` + `attr`), a template over other fields, or a random choi
 Context roots usable in `from` and `match`:
 - `device`: the sending device (hostname, serial, tz_offset, ...)
 - `host`, `user`: entities from the environment
-- `activity`: the activity being rendered (src.ip, dst.ip, cve, outcome, ...)
+- `activity`: the activity being rendered (src.ip, dst.ip, dst.name, cve, outcome, ...)
 - `event`: another field of the same event, by name
 - `env`: environment-wide values (org.timezone, ...)
 - `run`: run-wide values (seed, ...)

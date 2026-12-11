@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from synthlog.env.lab_default import Device, LabEntities, lab_device, override_source_ip
 from synthlog.errors import InputError, SendError
 from synthlog.output.sinks import Sink
-from synthlog.pipeline.activity import process_activity, synthetic_activity
+from synthlog.pipeline.activity import observes_exploit, process_activity, synthetic_activity
 from synthlog.pipeline.pacing import Interrupted, Pacer
 from synthlog.pipeline.synthetic import SyntheticTally
 from synthlog.profiles.schema import Profile
@@ -76,6 +76,7 @@ def render_events(
     )
     entities = LabEntities(seed)
     step_us = round(interval * 1_000_000)
+    exploit = observes_exploit(profile)
 
     def events() -> Iterator[RenderedEvent]:
         for i in range(count):
@@ -85,7 +86,7 @@ def render_events(
             else:
                 when = now()
             host, user = entities.pick(i)
-            activity = synthetic_activity(rng)
+            activity = synthetic_activity(rng, exploit)
             # host and process values come from their own generators: the main stream is unchanged
             activity.update(process_activity(random.Random(f"{seed}/process/{i}"), user))
             yield engine.render(device, activity, when, host=host, user=user)

@@ -37,7 +37,7 @@ def _alerts(count: int = 40, seed: int = 7) -> list[dict]:
 
 def test_profile_loads_and_references_are_consistent():
     profile = _load()
-    assert profile.id == "trendmicro.vision_one.alert" and profile.revision == 1
+    assert profile.id == "trendmicro.vision_one.alert" and profile.revision == 2
     assert not check_references(profile)
     assert profile.status in {"validated", "approved"}
     assert profile.version_ref == "Workbench alert schema 1.11"
@@ -57,7 +57,7 @@ def test_wazuh_has_no_decoder_and_the_note_says_why():
     assert "no built-in Vision One decoder" in wazuh.note and "json" in wazuh.note
 
 
-def test_pool_holds_only_verified_sample_models():
+def test_pool_holds_sample_and_synthetic_models():
     profile = _load()
     pool = profile.pools["models"]
     refs = profile.provenance.samples
@@ -67,7 +67,9 @@ def test_pool_holds_only_verified_sample_models():
         "Suspicious Encoded PowerShell Spawned by Office Application",
     }
     for item in pool:
-        assert item.verified and item.source in refs
+        assert (item.verified and item.source in refs) or (
+            item.synthetic and item.source == "synthetic"
+        )
         assert item.model_extra["severity"] in {"high", "critical"}
     powershell = next(i for i in pool if i.model_extra["model"].startswith("Suspicious"))
     assert powershell.source == BUNDLED_REF and powershell.model_extra["score"] == 72
@@ -172,7 +174,7 @@ def test_detect_picks_the_model_and_its_matching_pool_values():
     device = lab_device(profile, random.Random(2))
     host, user = LabEntities(1).pick(0)
     for detect, score, mitre in [
-        ("Credential Dumping via Mimikatz", 64, ["V9.T1123.001", "V9.T1124.002", "V9.T1125"]),
+        ("Credential Dumping via Mimikatz", 70, ["V9.T1003.001"]),
         (
             "Suspicious Encoded PowerShell Spawned by Office Application",
             72,

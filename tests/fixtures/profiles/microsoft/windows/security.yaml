@@ -224,16 +224,14 @@ pools:
   processes:
     - {path: 'C:\Windows\System32\svchost.exe', verified: true, source: "synthlog:samples/windows/security/4648-explicit-credentials.json"}
     - {path: 'C:\Program Files\R&D <tools>\run''s "x".exe', weight: 3}
-  # Status and SubStatus of 4625. 0xc000006d (logon failure) with 0xc0000064 (no such user) is
-  # in the Elastic sample. 0xc000006a (wrong password) is the documented Windows value; no
-  # sample has it.
+  # Status and SubStatus of 4625, from the 4625 page on Microsoft Learn.
   logon_failures:
     - kind: unknown_user
       status: "0xc000006d"
       sub_status: "0xc0000064"
       reason: "%%2313"
       verified: true
-      source: elastic-integrations@7500e656:packages/windows/data_stream/forwarded/_dev/test/pipeline/test-security-windows2012r2-logon.json
+      source: "Microsoft Learn, event 4625 (An account failed to log on), Status and Sub Status codes"
     - kind: bad_password
       status: "0xc000006d"
       sub_status: "0xc000006a"

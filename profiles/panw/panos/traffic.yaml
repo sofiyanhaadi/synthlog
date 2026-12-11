@@ -8,7 +8,7 @@ vendor: Palo Alto Networks
 product: PAN-OS
 log_type: traffic
 version_ref: "PAN-OS 11.0"
-revision: 2
+revision: 3
 status: approved
 description: PAN-OS TRAFFIC log. Ended sessions (end) and sessions refused by policy (drop, deny).
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-traffic-sample.log
   select: {type: TRAFFIC}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-10, sha256: 8b7a32213dd163e96cb29be47e0b1fdf9ead406315a75f43cf9cf5a17be9f61c}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: fa1fda9e48e7fba150c61fa4ff33ba32738dd674bf737732254fa92aeec123d2}
 format:
   envelope: {type: rfc3164, facility: 1, severity: 6}
   body: {type: csv}
@@ -183,6 +183,6 @@ edge_cases:
   - {field: src_user, value: " leading and trailing space ", source: generic}
   - {field: rule, value: "Allow web, then log", source: generic}
   - {field: rule, value: "Rule \"quoted\"", source: generic}
-  - {field: rule, value: "host/555-1212.example.com", source: elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-traffic-sample.log}
+  - {field: rule, value: "Allow/web-01.example.com", source: generic}
 validation:
   wazuh: {decoder: paloalto}

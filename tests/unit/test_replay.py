@@ -636,7 +636,7 @@ def test_file_sink_and_run_record(tmp_path, synthlog_home):
     assert record["kind"] == "replay"
     assert record["source"]["type"] == "file" and record["source"]["value"] == str(path.resolve())
     assert lines[0] not in json.dumps(record)  # the path is recorded, not the content
-    assert record["profile"]["id"] == "panw.panos.traffic" and record["profile"]["revision"] == 2
+    assert record["profile"]["id"] == "panw.panos.traffic" and record["profile"]["revision"] == 3
     assert (
         record["retime"]["mode"] == "time"
         and record["retime"]["delta_seconds"] == 9 * 86400 - 4 * 3600

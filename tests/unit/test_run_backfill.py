@@ -91,8 +91,9 @@ def _panos(line: str) -> dict[str, str]:
     profile = _profile("panw/panos/threat.yaml")
     split = envelope.split(line)
     cells = parse_csv(split.body, profile.format.body)
-    assert len(cells) == len(profile.fields)
-    return {f.name: c.value for f, c in zip(profile.fields, cells, strict=True)}
+    columns = [f for f in profile.fields if not f.internal]
+    assert len(cells) == len(columns)
+    return {f.name: c.value for f, c in zip(columns, cells, strict=True)}
 
 
 def _offset(text: str) -> timedelta:
@@ -132,7 +133,9 @@ def test_one_exploit_gives_fortigate_and_panos_ips_logs_that_agree(ws):
     assert fgt["dstport"] == pan["dst_port"] == "80"
     assert fgt["srcport"] == pan["src_port"]
     assert 32768 <= int(fgt["srcport"]) <= 60999
-    assert fgt["url"] == pan["misc"] == "/api/v1/login"
+    # the same request: FortiGate writes host and path apart, PAN-OS as one host/path value
+    assert fgt["url"] == "/api/v1/login" and fgt["hostname"] == "portal.example.com"
+    assert pan["misc"] == "portal.example.com/api/v1/login"
     assert fgt["action"] == "detected" and pan["action"] == "alert"
 
     # the same moment: FortiGate writes local date, time and its offset; PAN-OS local times

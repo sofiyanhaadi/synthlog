@@ -8,7 +8,7 @@ vendor: Check Point
 product: Check Point Firewall
 log_type: firewall
 version_ref: R81
-revision: 1
+revision: 2
 status: approved
 description: Check Point firewall connection log. One line per connection accepted, dropped or rejected by the access policy.
 provenance:
@@ -20,7 +20,7 @@ provenance:
     - elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-trailing-space.log
   select: {product: "VPN-1 & FireWall-1"}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-07, sha256: b2b967255a66145d2a31eae2dc90a0114f0fd27589ace025da076ee76d09abf3}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: c219e678e4cacf103a53bc5107f8d7e769293ff9c1f1a3d86c559311346ee774}
 format:
   envelope:
     type: rfc5424
@@ -93,7 +93,7 @@ observes:
     when: {outcome: blocked}
     event_type: connection_drop
 edge_cases:
-  - {field: __policy_id_tag, value: "product=VPN-1 & FireWall-1[db_tag={3C1B2A90-5E4D-4F3C-8B2A-1D0C9E8F7A6B};mgmt=CP-MGMT-01;date=1764460800;policy_name=DC_Policy]", source: "elastic-integrations@7500e656:packages/checkpoint/data_stream/firewall/_dev/test/pipeline/test-checkpoint-with-time.log"}
+  - {field: __policy_id_tag, value: "product=VPN-1 & FireWall-1[db_tag={3C1B2A90-5E4D-4F3C-8B2A-1D0C9E8F7A6B};mgmt=CP-MGMT-01;date=1764460800;policy_name=DC_Policy]", source: "synthlog:samples/checkpoint/firewall/ips-log4shell.log"}
   - {field: rule_name, value: "Block \"bad\"; test \ rule]", source: generic}
 validation:
   wazuh: {decoder: checkpoint-smart1}

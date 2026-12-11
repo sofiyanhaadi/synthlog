@@ -29,14 +29,14 @@ def _load(profile_id: str):
 @pytest.mark.parametrize("profile_id", COLUMNS)
 def test_profile_loads_and_references_are_consistent(profile_id):
     profile = _load(profile_id)
-    assert profile.id == profile_id and profile.revision == 2
+    assert profile.id == profile_id and profile.revision == 3
     assert not check_references(profile)
     assert profile.status in {"validated", "approved"}
     assert profile.version_ref == "PAN-OS 11.0"
     assert profile.validation["wazuh"].decoders == ["paloalto"]
     assert profile.format.envelope.type == "rfc3164" and profile.format.body.type == "csv"
     assert (profile.format.envelope.facility, profile.format.envelope.severity) == (1, 6)
-    assert len(profile.fields) == COLUMNS[profile_id]
+    assert len([f for f in profile.fields if not f.internal]) == COLUMNS[profile_id]
     assert profile.provenance.authored_by.model == "claude-sonnet-5-5"
 
 
@@ -81,7 +81,8 @@ def test_threat_pool_has_verified_log4shell_signature():
     assert item.model_extra["threatid"] == "Apache Log4j Remote Code Execution Vulnerability(91991)"
     assert item.model_extra["severity"] == "critical"
     others = [i for i in profile.pools["threats"] if i is not item]
-    assert others and all(i.verified and SAMPLE_REF_RE.match(i.source or "") for i in others)
+    # the other entries are marked synthetic: no Threat Vault page was checked for them
+    assert others and all(i.synthetic and i.source == "synthetic" for i in others)
 
 
 def test_threat_id_matches_name_and_id_of_every_pool_entry():
