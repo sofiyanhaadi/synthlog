@@ -5,11 +5,31 @@ build-backend = "hatchling.build"
 [project]
 name = "synthlog"
 dynamic = ["version"]
-description = "Synthetic security log generator"
+description = "Synthetic vendor security logs for SIEM testing: YAML in, vendor-format log lines out."
+readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "sofiyanhaadi" }]
+keywords = ["siem", "syslog", "security", "logs", "synthetic-data", "detection-engineering"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: System :: Logging",
+]
 dependencies = ["typer", "pydantic>=2", "pyyaml", "httpx", "tzdata"]
+
+[project.urls]
+Homepage = "https://github.com/sofiyanhaadi/synthlog"
+Issues = "https://github.com/sofiyanhaadi/synthlog/issues"
+Changelog = "https://github.com/sofiyanhaadi/synthlog/releases"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
@@ -22,6 +42,25 @@ path = "src/synthlog/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/synthlog"]
+
+# The sdist takes only what a user or contributor needs, so local working files never ship.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/profiles",
+    "/skills",
+    "/samples",
+    "/examples",
+    "/tests",
+    "/tools",
+    "/docs/compatibility.md",
+    "/README.md",
+    "/CONTRIBUTING.md",
+    "/SECURITY.md",
+    "/THIRD_PARTY.md",
+    "/LICENSE",
+    "/NOTICE",
+]
 
 [tool.hatch.build.targets.wheel.force-include]
 "skills/synthlog" = "synthlog/_skill"

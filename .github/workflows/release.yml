@@ -1,0 +1,116 @@
+# Build and publish synthlog with PyPI trusted publishing (OpenID Connect, no API token).
+#
+# - Push a tag vX.Y.Z whose version equals src/synthlog/__init__.py: build, check, publish to PyPI.
+# - Run by hand (workflow_dispatch): build, check, publish to TestPyPI, as a rehearsal.
+#
+# One-time setup, outside this file: a trusted publisher on PyPI and on TestPyPI for this
+# repository, workflow `release.yml` and environment `pypi` / `testpypi`, plus those two
+# environments in the GitHub repository settings.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build distributions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: python -m pip install build twine
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Check metadata
+        run: twine check --strict dist/*
+
+      - name: Tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python -c "import re,pathlib; print(re.search(r'__version__ = \"(.+?)\"', pathlib.Path('src/synthlog/__init__.py').read_text()).group(1))")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match package version $version" >&2
+            exit 1
+          fi
+
+      - name: Wheel ships the profiles and the skill
+        run: |
+          python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          for needed in ("synthlog/_profiles/", "synthlog/_skill/SKILL.md"):
+              assert any(n.startswith(needed) for n in names), f"missing {needed}"
+          print(len(names), "files in the wheel")
+          EOF
+
+      - name: Smoke test the wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/pip" install dist/*.whl
+          "$RUNNER_TEMP/smoke/bin/synthlog" version --json
+          "$RUNNER_TEMP/smoke/bin/synthlog" profile list --json | python -c "import json, sys; d = json.load(sys.stdin)['data']; assert d['library'].endswith('_profiles') and len(d['profiles']) >= 9, d['library']"
+
+      - name: Store the distributions
+        uses: actions/upload-artifact@v5
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/synthlog
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v6
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: Publish to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/synthlog
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@v6
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1

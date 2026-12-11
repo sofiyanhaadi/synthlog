@@ -85,7 +85,7 @@ Samples go to `$SYNTHLOG_HOME/samples/` together with the upstream `LICENSE.txt`
 `SOURCE.md` (URL, commit, download date). Generating logs from the bundled profiles does not
 need them. `profile validate`, `profile scaffold` from Elastic references and `samples resolve`
 do. A few small synthetic samples (fictional organization, documentation IP ranges) are in
-[`samples/`](samples/README.md).
+[`samples/`](https://github.com/sofiyanhaadi/synthlog/blob/main/samples/README.md).
 
 ## Quick start
 
@@ -241,7 +241,7 @@ synthlog catalog search fortinet
 
 Each product shows a status: `approved`, `validated`, `draft`, `stale` (approved, then edited)
 or `samples_only`. For products without an approved profile, an agent or a person can build a
-draft from samples with `synthlog profile scaffold`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+draft from samples with `synthlog profile scaffold`. See [CONTRIBUTING.md](https://github.com/sofiyanhaadi/synthlog/blob/main/CONTRIBUTING.md).
 Vision One logs are produced as JSON lines; in production the SIEM pulls them from the vendor
 API, so the ingest path you test differs.
 
@@ -261,7 +261,7 @@ states:
 `fire`, `replay` and `run` use approved profiles only, unless you pass `--allow-draft`.
 `profile validate --wazuh URL` can also check decoding against a Wazuh manager's `/logtest`
 API, with credentials taken from the `WAZUH_API_USER` and `WAZUH_API_PASSWORD` environment
-variables (see [docs/compatibility.md](docs/compatibility.md)).
+variables (see [docs/compatibility.md](https://github.com/sofiyanhaadi/synthlog/blob/main/docs/compatibility.md)).
 
 ## Responsible use
 
@@ -282,10 +282,10 @@ variables (see [docs/compatibility.md](docs/compatibility.md)).
 
 | Document | What it covers |
 |---|---|
-| [`skills/synthlog/SKILL.md`](skills/synthlog/SKILL.md) | How an agent operates synthlog: rules, start of every task, choosing products |
-| [`skills/synthlog/references/`](skills/synthlog/references/) | Step-by-step guides: Mode 1, Mode 2, building profiles, IPS signatures. Also readable with `synthlog skill show NAME` |
-| [`docs/compatibility.md`](docs/compatibility.md) | Tested SIEM version, decoders per profile, Python and OS support |
-| [`samples/README.md`](samples/README.md) | The synthetic samples kept in this repository |
+| [`skills/synthlog/SKILL.md`](https://github.com/sofiyanhaadi/synthlog/blob/main/skills/synthlog/SKILL.md) | How an agent operates synthlog: rules, start of every task, choosing products |
+| [`skills/synthlog/references/`](https://github.com/sofiyanhaadi/synthlog/tree/main/skills/synthlog/references) | Step-by-step guides: Mode 1, Mode 2, building profiles, IPS signatures. Also readable with `synthlog skill show NAME` |
+| [`docs/compatibility.md`](https://github.com/sofiyanhaadi/synthlog/blob/main/docs/compatibility.md) | Tested SIEM version, decoders per profile, Python and OS support |
+| [`samples/README.md`](https://github.com/sofiyanhaadi/synthlog/blob/main/samples/README.md) | The synthetic samples kept in this repository |
 | `synthlog schema profile\|environment\|stream\|scenario\|workspace` | JSON Schema of every file type |
 
 ## Getting help and contributing
@@ -295,8 +295,8 @@ variables (see [docs/compatibility.md](docs/compatibility.md)).
 - **A product or log type you need:** open an issue first. Say which product and version, which
   log type, and where redistributable or synthetic samples can come from. `synthlog catalog
   search NAME` shows whether it is already known.
-- **A new or improved profile:** see [CONTRIBUTING.md](CONTRIBUTING.md).
-- **A security problem in synthlog:** report it privately, see [SECURITY.md](SECURITY.md).
+- **A new or improved profile:** see [CONTRIBUTING.md](https://github.com/sofiyanhaadi/synthlog/blob/main/CONTRIBUTING.md).
+- **A security problem in synthlog:** report it privately, see [SECURITY.md](https://github.com/sofiyanhaadi/synthlog/blob/main/SECURITY.md).
 
 ## Acknowledgements
 
@@ -311,7 +311,7 @@ synthlog is inspired by two projects:
   license file, and are not included in this repository.
 
 Each profile records the samples it came from as `source@version:path`. See
-[THIRD_PARTY.md](THIRD_PARTY.md).
+[THIRD_PARTY.md](https://github.com/sofiyanhaadi/synthlog/blob/main/THIRD_PARTY.md).
 
 Product and brand names are the property of their respective owners. synthlog is not affiliated
 with or endorsed by Cisco, Elastic, Wazuh, or any vendor whose log formats it imitates,
@@ -319,6 +319,6 @@ including Fortinet, Palo Alto Networks, Check Point, Microsoft and Trend Micro.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Other documents:
-[CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
-[THIRD_PARTY.md](THIRD_PARTY.md), [docs/compatibility.md](docs/compatibility.md).
+Apache License 2.0. See [LICENSE](https://github.com/sofiyanhaadi/synthlog/blob/main/LICENSE) and [NOTICE](https://github.com/sofiyanhaadi/synthlog/blob/main/NOTICE). Other documents:
+[CONTRIBUTING.md](https://github.com/sofiyanhaadi/synthlog/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/sofiyanhaadi/synthlog/blob/main/SECURITY.md),
+[THIRD_PARTY.md](https://github.com/sofiyanhaadi/synthlog/blob/main/THIRD_PARTY.md), [docs/compatibility.md](https://github.com/sofiyanhaadi/synthlog/blob/main/docs/compatibility.md).

@@ -1,5 +1,6 @@
-"""Structure of the GitHub Actions workflows. They cannot run here, so this
-checks what a typo would break: triggers, matrices, step names and the clean-clone command order."""
+"""Structure of the GitHub Actions workflows. They cannot run here, so this checks what a typo
+would break: triggers, matrices, step names, the clean-clone command order and the release
+permissions."""
 
 from __future__ import annotations
 
@@ -100,3 +101,41 @@ def test_clean_clone_sequence():
     env_step = next(s for s in job["steps"] if "SYNTHLOG_HOME" in str(s.get("run", "")))
     for var in ("SYNTHLOG_HOME", "HOME", "USERPROFILE"):
         assert var in env_step["run"]
+
+
+def test_release_publishes_with_trusted_publishing_only():
+    release = _load("release.yml")
+    assert release["on"]["push"] == {"tags": ["v*"]}
+    assert "workflow_dispatch" in release["on"]
+    assert release["permissions"] == {"contents": "read"}
+    jobs = release["jobs"]
+    assert "permissions" not in jobs["build"]  # only the publish jobs get an OIDC token
+    for name, index in (("publish-pypi", "pypi"), ("publish-testpypi", "testpypi")):
+        job = jobs[name]
+        assert job["needs"] == "build"
+        assert job["permissions"] == {"id-token": "write"}
+        assert job["environment"]["name"] == index
+        publish = job["steps"][-1]
+        assert publish["uses"] == "pypa/gh-action-pypi-publish@release/v1"
+        assert "password" not in publish.get("with", {})  # no API token
+    assert jobs["publish-pypi"]["if"] == "startsWith(github.ref, 'refs/tags/v')"
+    assert jobs["publish-testpypi"]["if"] == "github.event_name == 'workflow_dispatch'"
+    assert jobs["publish-testpypi"]["steps"][-1]["with"]["repository-url"] == (
+        "https://test.pypi.org/legacy/"
+    )
+
+
+def test_release_build_checks_before_upload():
+    steps = _load("release.yml")["jobs"]["build"]["steps"]
+    names = [s["name"] for s in steps]
+    assert names.index("Store the distributions") == len(names) - 1
+    for check in (
+        "Check metadata",
+        "Tag matches the package version",
+        "Wheel ships the profiles and the skill",
+        "Smoke test the wheel",
+    ):
+        assert names.index(check) < names.index("Store the distributions")
+    text = _steps_text({"steps": steps})
+    assert "twine check --strict dist/*" in text
+    assert "synthlog/_profiles/" in text and "synthlog/_skill/SKILL.md" in text

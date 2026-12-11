@@ -19,6 +19,7 @@ copied from a SIEM (rulesets, decoders, test files). Security problems in synthl
 7. [Pull requests](#pull-requests)
 8. [Review and approval](#review-and-approval)
 9. [License of contributions](#license-of-contributions)
+10. [Releasing (maintainers)](#releasing-maintainers)
 
 ## Before you start
 
@@ -192,3 +193,25 @@ line, make the change, validate again and ask for a new review.
 synthlog is licensed under the Apache License 2.0. By submitting a contribution you agree that
 it is licensed under the same terms (section 5 of the license). There is no separate
 contributor agreement.
+
+## Releasing (maintainers)
+
+Releases are published by `.github/workflows/release.yml` with PyPI trusted publishing, so no
+API token is stored anywhere.
+
+One-time setup:
+
+1. On PyPI and on TestPyPI, add a trusted publisher (for a new project, a "pending" publisher)
+   with owner `sofiyanhaadi`, repository `synthlog`, workflow `release.yml` and environment
+   `pypi` (TestPyPI: `testpypi`).
+2. In the GitHub repository settings, create the environments `pypi` and `testpypi`. Adding a
+   required reviewer to `pypi` makes every release wait for a manual approval.
+
+Each release:
+
+1. Set `__version__` in `src/synthlog/__init__.py` (for example `0.1.0`), commit and push.
+2. Optional rehearsal: run the Release workflow by hand (Actions, Release, Run workflow). It
+   builds, checks and publishes to TestPyPI. TestPyPI refuses a version it already has.
+3. Tag and push: `git tag v0.1.0` then `git push origin v0.1.0`. The workflow checks that the
+   tag equals the package version, builds, checks the wheel and publishes to PyPI.
+4. Create a GitHub release for the tag with the notes of the change.
