@@ -6,7 +6,7 @@ synthlog generates security logs in the format of real products (FortiGate, PAN-
 Windows Security, Sysmon, Trend Micro Vision One and more) and sends them to a SIEM, so you can
 test pipelines, decoders, parsers and detection rules when the real product is not in your lab.
 
-**Status:** pre-release (0.x). Not on PyPI yet; formats and commands may still change.
+**Status:** pre-release (0.x), installed from GitHub. Formats and commands may still change.
 
 > [!IMPORTANT]
 > For labs and test systems you own or are authorized to test. Fake security events sent to a
@@ -52,20 +52,29 @@ It has two modes:
 
 Python 3.11 or newer is required.
 
-The package is not on PyPI yet. For now, install from a clone:
+synthlog is installed straight from this repository with [pipx](https://pipx.pypa.io/), which
+needs `git` on your `PATH`:
 
 ```
-git clone <repository-url> synthlog
-cd synthlog
-pipx install .
+pipx install git+https://github.com/sofiyanhaadi/synthlog
 synthlog version
 ```
 
-Once released, `pipx install synthlog` will do the same.
-
-For development:
+To update to the latest `main`, reinstall (`pipx upgrade` does not see new commits while the
+version number stays the same):
 
 ```
+pipx install --force git+https://github.com/sofiyanhaadi/synthlog
+```
+
+To keep one exact build, for example across a team, install a commit:
+`pipx install git+https://github.com/sofiyanhaadi/synthlog@<commit>`.
+
+For development, from a clone:
+
+```
+git clone https://github.com/sofiyanhaadi/synthlog
+cd synthlog
 python -m venv .venv
 . .venv/bin/activate          # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
