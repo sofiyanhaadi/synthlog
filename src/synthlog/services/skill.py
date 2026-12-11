@@ -1,4 +1,4 @@
-"""Skill service: `synthlog skill install` and `synthlog skill show` (SPEC 5.4, Task 29).
+"""Skill service: `synthlog skill install` and `synthlog skill show`.
 
 Library-only: no workspace is needed or resolved.
 """

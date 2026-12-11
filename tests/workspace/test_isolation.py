@@ -1,4 +1,4 @@
-"""Workspace isolation, `workspace init --from` and SC #15 (plan Task 28)."""
+"""Workspace isolation, `workspace init --from` and two workspaces side by side."""
 
 from __future__ import annotations
 

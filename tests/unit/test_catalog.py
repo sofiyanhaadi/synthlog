@@ -1,4 +1,4 @@
-"""Product catalog: domains, list, search and profile status (SPEC 5.2, Task 27)."""
+"""Product catalog: domains, list, search and profile status."""
 
 from __future__ import annotations
 

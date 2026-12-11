@@ -1,5 +1,5 @@
-"""`detect` (SPEC 4.4.2, plan Task 24): one host.process gives a Sysmon 1 line and a Vision One
-alert that name the same host, user, process and hash (SC #11)."""
+"""`detect`: one host.process gives a Sysmon 1 line and a Vision One
+alert that name the same host, user, process and hash."""
 
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ def account_entity(alert: dict[str, Any]) -> dict[str, Any]:
     return next(e for e in alert["impactScope"]["entities"] if e["entityType"] == "account")
 
 
-# -- SC #11 -----------------------------------------------------------------------------
+# -- one activity, two sources ---------------------------------------------------------------------
 
 
 def test_sysmon_and_vision_one_agree_on_host_user_and_process(ws):

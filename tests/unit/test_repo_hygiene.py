@@ -1,4 +1,5 @@
-"""Repo hygiene: attribution wording, personal paths, e-mail addresses, CGNAT addresses.
+"""Repo hygiene: attribution wording, personal paths, e-mail addresses, CGNAT addresses, and
+the maintainer's private planning documents (kept out of the repo, never referred to).
 
 Scans every file git knows about (tracked, plus new files that are not ignored), skipping
 binary files. A failure lists file:line for each hit. The allowlists below hold only generic
@@ -18,7 +19,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SELF = "tests/unit/test_repo_hygiene.py"
 
-# Documents that carry the attribution text (SPEC 4.8): "inspired by", never the two words below.
+# Documents that carry the attribution text: "inspired by", never the two words below.
 ATTRIBUTION_DOCS = [
     "README.md",
     "THIRD_PARTY.md",
@@ -107,6 +108,14 @@ def text_files() -> list[tuple[str, list[str]]]:
     return files
 
 
+# The maintainer's planning documents stay local (listed in .git/info/exclude, not .gitignore).
+PRIVATE_DOCS = re.compile(r"^(SPEC\.md|tasks/|docs/acceptance/)")
+PRIVATE_REFERENCE = re.compile(
+    r"\bSPEC\b|\bplan Task\b|\bTasks? \d{1,2}\b|\bSC ?#\d+|\bCheckpoint \d\b"
+    r"|tasks/(plan|todo)\.md|docs/acceptance"
+)
+
+
 def _report(what: str, hits: list[str]) -> str:
     return f"{what}:\n  " + "\n  ".join(hits)
 
@@ -119,7 +128,7 @@ def test_attribution_docs_avoid_banned_words(text_files):
         for number, line in enumerate(lines, 1):
             for match in BANNED_WORDS.finditer(line):
                 hits.append(f"{name}:{number}: '{match.group(0)}'")
-    assert not hits, _report("use 'inspired by' (SPEC 4.8)", hits)
+    assert not hits, _report("use 'inspired by'", hits)
 
 
 def test_no_personal_drive_paths(text_files):
@@ -184,7 +193,7 @@ def test_no_cgnat_or_tailscale_addresses(text_files):
     assert not hits, _report("address in 100.64.0.0/10 (CGNAT / Tailscale)", hits)
 
 
-# --- Third-party content that must not be tracked (SPEC SC #16) -------------------------------
+# --- Third-party content that must not be tracked -------------------------------
 #
 # Each finder takes the tracked names and a reader (name -> text, "" for binary files), so the
 # same code runs on the real tree and on crafted bad trees in the tests below.
@@ -198,7 +207,7 @@ WAZUH_LOGTEST_LINE = re.compile(r"^\s*log\s+\d+\s+(?:pass|fail)\s*=", re.IGNOREC
 
 UWS_MENTION = re.compile(r"ultimate\s*windows\s*security", re.IGNORECASE)
 # Documents that say the knowledge base is NOT included; no other file may name the site.
-UWS_ALLOWED_DOCS = {"SPEC.md", "THIRD_PARTY.md", "README.md", "tasks/plan.md", "tasks/todo.md"}
+UWS_ALLOWED_DOCS = {"THIRD_PARTY.md", "README.md"}
 
 
 def find_elastic_files(names: list[str], read) -> list[str]:
@@ -331,9 +340,42 @@ def test_uws_rule_fires_outside_allowed_docs(tmp_path):
         {
             "kb/events.md": "Source: https://www.ultimatewindowssecurity.com/securitylog/",
             "notes/other.txt": "Ultimate Windows Security event 4624",
-            "SPEC.md": "The Ultimate Windows Security knowledge base is not published.",
+            "THIRD_PARTY.md": "The Ultimate Windows Security knowledge base is not published.",
             "src/ok.py": "x = 1",
         },
     )
     hits = find_uws_content(names, _tree_reader(tmp_path))
     assert sorted(h.split(":")[0] for h in hits) == ["kb/events.md", "notes/other.txt"]
+
+
+def test_private_planning_docs_are_not_tracked(tracked_names):
+    hits = [name for name in tracked_names if PRIVATE_DOCS.match(name)]
+    assert not hits, _report("private planning document tracked", hits)
+
+
+def test_no_references_to_private_planning_docs(text_files):
+    hits = []
+    for name, lines in text_files:
+        for number, line in enumerate(lines, 1):
+            for match in PRIVATE_REFERENCE.finditer(line):
+                hits.append(f"{name}:{number}: {match.group(0)!r}")
+    assert not hits, _report("reference to a private planning document", hits)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "See SPEC 4.4.1.",
+        "(plan Task 25)",
+        "Task 26 adds it",
+        "SC #16",
+        "Checkpoint 6",
+        "docs/acceptance/",
+    ],
+)
+def test_private_reference_rule_fires(line):
+    assert PRIVATE_REFERENCE.search(line)
+
+
+def test_private_reference_rule_ignores_windows_task_category():
+    assert not PRIVATE_REFERENCE.search("Task 12546 and Keywords 0x8010000000000000")

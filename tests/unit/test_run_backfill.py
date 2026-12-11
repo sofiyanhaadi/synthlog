@@ -1,4 +1,4 @@
-"""`synthlog run --mode backfill` (SC #10, plan Task 23)."""
+"""`synthlog run --mode backfill`."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ def _offset(text: str) -> timedelta:
     return sign * timedelta(hours=int(text[1:3]), minutes=int(text[3:5]))
 
 
-# -- SC #10 -----------------------------------------------------------------------------
+# -- one exploit, two firewalls --------------------------------------------------------------------
 
 
 def test_one_exploit_gives_fortigate_and_panos_ips_logs_that_agree(ws):

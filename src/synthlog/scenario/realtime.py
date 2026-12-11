@@ -1,4 +1,4 @@
-"""Realtime time mapping (SPEC 4.4.6, Task 26): scenario time to wall-clock time.
+"""Realtime time mapping: scenario time to wall-clock time.
 
 A realtime run ignores the scenario's `start` as a clock origin. `t0` is the run's own start,
 a whole second in UTC; an item at scenario time T is scheduled at `t0 + (T - start) / speed`.

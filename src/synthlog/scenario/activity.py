@@ -1,4 +1,4 @@
-"""Activities: vendor-neutral events (SPEC 4.4.2).
+"""Activities: vendor-neutral events.
 
 An activity says what happened (a connection, an exploit attempt, a logon), not who logged it.
 The router (`scenario.router`) decides which devices and host agents record it.
@@ -22,7 +22,7 @@ class Endpoint(_Strict):
     """One end of a network activity: a host from the environment, or a bare address.
 
     Written as a mapping, or as a string shorthand: an address (`203.0.113.7`), a host name, or
-    `host:NAME` as in the SPEC scenario examples.
+    `host:NAME` as in the scenario examples.
     """
 
     host: str | None = Field(None, description="Name of a host in the environment.")

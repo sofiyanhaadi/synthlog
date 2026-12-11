@@ -1,5 +1,5 @@
-"""Structure of the GitHub Actions workflows (SPEC 4.8, SC #16). They cannot run here, so this
-checks what a typo would break: triggers, matrices, step names and the SC #16 command order."""
+"""Structure of the GitHub Actions workflows. They cannot run here, so this
+checks what a typo would break: triggers, matrices, step names and the clean-clone command order."""
 
 from __future__ import annotations
 

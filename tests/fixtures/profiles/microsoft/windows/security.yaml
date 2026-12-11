@@ -248,5 +248,5 @@ observes:
   - {activity: auth.logon, when: {outcome: success}, event_type: logon_network}
   - {activity: auth.logon, when: {outcome: failure}, event_type: logon_failed_unknown_user}
   - {activity: account.change, event_type: user_created}
-# validation.wazuh is added with the wazuh_eventchannel representation (Task 14): Wazuh ingests
+# validation.wazuh is added with the wazuh_eventchannel representation: Wazuh ingests
 # Windows events as eventchannel JSON, not as this XML.

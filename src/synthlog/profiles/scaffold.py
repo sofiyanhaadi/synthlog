@@ -3,7 +3,7 @@
 The draft gets the envelope, the merged field order, types, quoting and a placeholder value
 source per field. CSV drafts get one field per column (`colNN`, or the PAN-OS header names for
 the first seven columns). A person or agent then replaces the placeholders that need domain
-knowledge (see `profile scaffold` in the SPEC, section 5.3). JSON drafts get one field per
+knowledge (see `synthlog profile scaffold --help`). JSON drafts get one field per
 leaf path (`impactScope.desktopCount`); an array becomes one field whose `list` holds a single
 element merged from all the elements seen. A Winlogbeat JSON document (`{"events": [...]}`)
 gives an `xml` draft: the System section as `System.*` fields and the EventData of each event

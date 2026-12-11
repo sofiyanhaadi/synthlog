@@ -285,7 +285,6 @@ variables (see [docs/compatibility.md](docs/compatibility.md)).
 | [`skills/synthlog/SKILL.md`](skills/synthlog/SKILL.md) | How an agent operates synthlog: rules, start of every task, choosing products |
 | [`skills/synthlog/references/`](skills/synthlog/references/) | Step-by-step guides: Mode 1, Mode 2, building profiles, IPS signatures. Also readable with `synthlog skill show NAME` |
 | [`docs/compatibility.md`](docs/compatibility.md) | Tested SIEM version, decoders per profile, Python and OS support |
-| [`docs/acceptance/`](docs/acceptance/) | Records of manual acceptance tests |
 | [`samples/README.md`](samples/README.md) | The synthetic samples kept in this repository |
 | `synthlog schema profile\|environment\|stream\|scenario\|workspace` | JSON Schema of every file type |
 

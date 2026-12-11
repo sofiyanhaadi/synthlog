@@ -1,4 +1,4 @@
-"""`GROUND_TRUTH.md` (SPEC 4.4.6): what a run did, in words, for the person checking the SIEM.
+"""`GROUND_TRUTH.md`: what a run did, in words, for the person checking the SIEM.
 
 The file is made only from the scenario, the environment, the seed and what the run wrote, so two
 runs with the same scenario and seed write the same bytes (no run time in it). Payloads are not

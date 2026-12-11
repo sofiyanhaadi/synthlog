@@ -1,4 +1,4 @@
-# Test fixture: the utm_ips fixture with two synthetic pool entries (agent-invented, SPEC 4.1).
+# Test fixture: the utm_ips fixture with two synthetic pool entries (agent-invented).
 id: fortinet.fortigate.utm_ips
 vendor: Fortinet
 product: FortiGate

@@ -1,4 +1,4 @@
-"""Scenario files: loading and `scenario check` (SPEC 4.4.3 and 4.4.4).
+"""Scenario files: loading and `scenario check`.
 
 `check` validates a scenario against its environment and prints how every activity would be
 recorded. It uses the profiles `fire` would use: library plus workspace overrides, approved and

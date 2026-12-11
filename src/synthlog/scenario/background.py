@@ -1,4 +1,4 @@
-"""Background noise (SPEC 4.4.5): events at a rate, drawn from the environment.
+"""Background noise: events at a rate, drawn from the environment.
 
 Each `background` item of a scenario becomes a list of timeline items:
 

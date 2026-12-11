@@ -453,7 +453,7 @@ def _check_edged(profile_id: str, tmp_path: Path, with_quoted_variants: bool):
 
 @pytest.mark.parametrize("profile_id", _approved_with_edge_cases())
 def test_lines_with_100_percent_edge_cases_pass_the_shape_check(profile_id, tmp_path):
-    """SC #6. The reference is the profile's own plain output, so no fetched samples are needed.
+    """Edge cases. Reference is the profile's own plain output, so no fetched samples are needed.
 
     PAN-OS edge values with a comma or quote are CSV-quoted in a column the samples write bare;
     the shape check accepts that, since CSV must quote such a value. The PAN-OS profiles also

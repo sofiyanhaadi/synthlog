@@ -1,4 +1,4 @@
-"""Environment file (SPEC 4.4.1): segments, users, hosts with agents, and devices.
+"""Environment file: segments, users, hosts with agents, and devices.
 
 Every top-level key is optional, so a file that only lists devices (all that `--env` needs for
 `source_ip`) is still a valid environment. Cross-references (an interface naming a segment, a

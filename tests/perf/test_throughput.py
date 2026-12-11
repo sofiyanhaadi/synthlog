@@ -1,4 +1,7 @@
-"""Throughput of the render path (SPEC SC #9). Slow, so run by hand: `pytest -m perf -s`."""
+"""Throughput of the render path (target 5,000 events/s).
+
+Slow, so run by hand: `pytest -m perf -s`.
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Scenario file (SPEC 4.4.4): a timeline of vendor-neutral activities plus background noise.
+"""Scenario file: a timeline of vendor-neutral activities plus background noise.
 
 The schema is structural. Names that must exist in the environment (segments, roles, hosts,
 devices) are checked against it by `services.scenario`, which reports the field path of each

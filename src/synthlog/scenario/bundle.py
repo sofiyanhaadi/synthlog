@@ -1,4 +1,4 @@
-"""Run bundle (SPEC 4.4.6): the folder a scenario run writes under `runs/`.
+"""Run bundle: the folder a scenario run writes under `runs/`.
 
     runs/<scenario-id>-<start UTC>/
         logs/<device>.log        when the sink is a file sink (the default of backfill)

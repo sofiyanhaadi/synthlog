@@ -1,4 +1,4 @@
-# Test fixture modelled on the SPEC 4.1 example; the real library profile is built in Task 7.
+# Test fixture for the FortiGate UTM IPS log; the library profile lives in profiles/.
 id: fortinet.fortigate.utm_ips
 vendor: Fortinet
 product: FortiGate

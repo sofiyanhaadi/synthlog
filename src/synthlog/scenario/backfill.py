@@ -1,4 +1,4 @@
-"""Backfill rendering (SPEC 4.4): the timeline through the router and the render engine.
+"""Backfill rendering: the timeline through the router and the render engine.
 
 Each occurrence of an activity is rendered once per observation the router gives it, with the
 event type of the observing profile and that observation's `set` overrides on top. Every device

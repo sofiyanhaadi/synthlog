@@ -1,4 +1,4 @@
-"""Run service: `synthlog run SCENARIO --mode backfill|realtime` (SPEC 4.4.6, Tasks 23 and 26).
+"""Run service: `synthlog run SCENARIO --mode backfill|realtime`.
 
 Routes every activity of the scenario, builds the timeline (steps, red herrings, background)
 and writes the run bundle. `backfill` renders the whole timeline at once with the scenario's own

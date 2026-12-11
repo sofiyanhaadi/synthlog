@@ -1,6 +1,6 @@
 name: Clean clone
 
-# SC #16: a fresh checkout works with no personal paths and no author-only files.
+# A fresh checkout works with no personal paths and no author-only files.
 # It uses a temporary SYNTHLOG_HOME and a temporary home folder (HOME and USERPROFILE).
 
 on:

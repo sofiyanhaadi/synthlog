@@ -8,7 +8,7 @@ from synthlog.cli.output import render_issues_text, run_service
 from synthlog.models.scenario import ScenarioCheckResult
 from synthlog.services import scenario as service
 
-scenario_app = typer.Typer(help="Check scenario files (SPEC 4.4.4).", no_args_is_help=True)
+scenario_app = typer.Typer(help="Check scenario files.", no_args_is_help=True)
 
 _HEADER = ("step", "#", "activity", "observer", "profile", "event type", "outcome")
 

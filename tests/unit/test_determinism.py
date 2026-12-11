@@ -1,4 +1,4 @@
-"""SC #13 (plan Task 25): a complete bundle, red herrings labelled `benign`, and two runs with the
+"""Run bundles: a complete bundle, red herrings labelled `benign`, and two runs with the
 same scenario and seed giving the same bytes in every file but the run time."""
 
 from __future__ import annotations

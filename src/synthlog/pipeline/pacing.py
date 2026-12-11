@@ -164,7 +164,7 @@ class Pacer:
         return rec
 
 
-LATE_LIMIT_MS = 1000  # an event later than this counts in `late_over_1s` (SC #14)
+LATE_LIMIT_MS = 1000  # an event later than this counts in `late_over_1s`
 
 
 @dataclass

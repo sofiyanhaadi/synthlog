@@ -1,4 +1,4 @@
-"""Observation routing (SPEC 4.4.3): which devices and host agents record an activity.
+"""Observation routing: which devices and host agents record an activity.
 
 - A network device records `net.*` when the source and destination segments are different and
   both connected to its interfaces. Every such device records it, in environment order, unless

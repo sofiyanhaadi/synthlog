@@ -1,4 +1,4 @@
-"""Scenario schema (SPEC 4.4.4) and `scenario check` (SC #12, plan Task 22)."""
+"""Scenario schema and `scenario check`."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def warnings_of(result) -> list[str]:
     return [line for line in result.output.splitlines() if line.startswith("warning: ")]
 
 
-# --- SC #12: the routing table is what the router gives -------------------------------------
+# --- the routing table is what the router gives -------------------------------------
 
 
 def _router_rows() -> list[tuple]:

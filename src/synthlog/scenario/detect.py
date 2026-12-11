@@ -1,4 +1,4 @@
-"""Detection alerts (SPEC 4.4.2, `detect`): EDR/XDR alerts raised by an activity.
+"""Detection alerts (`detect`): EDR/XDR alerts raised by an activity.
 
 `detect: {vision_one: "<model>"}` on a `host.process` makes the host's `vision_one` agent write
 one alert, in addition to what the router has the other agents record (Sysmon 1). The alert is

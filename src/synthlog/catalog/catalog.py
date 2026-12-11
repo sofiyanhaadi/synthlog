@@ -126,5 +126,5 @@ def with_status(
 
 
 def sort_key(product: CatalogProduct) -> tuple[int, str]:
-    """SPEC 5.2 order: approved, then validated, draft, stale, then samples_only; by name."""
+    """Catalog order: approved, then validated, draft, stale, then samples_only; by name."""
     return _STATUS_ORDER.index(product.status), product.product.lower()

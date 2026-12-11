@@ -1,4 +1,4 @@
-"""Background noise (SPEC 4.4.5, plan Task 25): rates, entities, routing and labels."""
+"""Background noise: rates, entities, routing and labels."""
 
 from __future__ import annotations
 

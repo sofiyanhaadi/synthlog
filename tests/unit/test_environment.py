@@ -1,4 +1,4 @@
-"""Environment model (SPEC 4.4.1): validation, `env check`, `schema environment`, lab-default."""
+"""Environment model: validation, `env check`, `schema environment`, lab-default."""
 
 from __future__ import annotations
 

@@ -1,11 +1,11 @@
-"""Scenario timeline (SPEC 4.4.4): the activities of steps and red herrings, in time order.
+"""Scenario timeline: the activities of steps and red herrings, in time order.
 
 A moment (step or red herring) happens at `start + at`. Its activities run in the order they
 are written, and each is repeated `count` times. The first of them is at `at` exactly; every
 one after it follows the one before by a whole number of seconds drawn from 1 to 5, from a
 generator seeded by the run seed and the moment's id (`MAX_GAP`). Which moments exist, and what
 they hold, does not change the gaps of another moment. Items at the same time keep the order
-steps, then red herrings, each in the order of the file. Background noise (SPEC 4.4.5) is made
+steps, then red herrings, each in the order of the file. Background noise is made
 by `scenario.background` and joined with `merge_background`: at the same time it comes after
 the steps and the red herrings.
 """

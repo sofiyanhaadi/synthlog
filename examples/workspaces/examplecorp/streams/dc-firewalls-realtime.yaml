@@ -1,4 +1,4 @@
-# The same mix as dc-firewalls, paced in wall-clock time: 500 events/s for 30 minutes (SPEC 4.3).
+# The same mix as dc-firewalls, paced in wall-clock time: 500 events/s for 30 minutes.
 # Fire it with:  synthlog -w examples/workspaces/examplecorp fire --stream dc-firewalls-realtime --out file:out
 # Try it short first:  ... fire --stream dc-firewalls-realtime --duration 30s --out file:out
 # Events carry the send time. Ctrl+C stops cleanly and still writes run.json.

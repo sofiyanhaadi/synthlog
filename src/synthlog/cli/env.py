@@ -9,7 +9,7 @@ from synthlog.errors import SynthlogError
 from synthlog.models.environment import EnvCheckResult
 from synthlog.services import environment as service
 
-env_app = typer.Typer(help="Check environment files (SPEC 4.4.1).", no_args_is_help=True)
+env_app = typer.Typer(help="Check environment files.", no_args_is_help=True)
 
 
 def _text(result: EnvCheckResult) -> str:

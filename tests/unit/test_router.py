@@ -1,4 +1,4 @@
-"""Observation router (SPEC 4.4.3) on a small environment whose paths are known."""
+"""Observation router on a small environment whose paths are known."""
 
 from __future__ import annotations
 

@@ -23,7 +23,7 @@ def _guard(original):
 
 @pytest.fixture(autouse=True)
 def no_external_network(request, monkeypatch):
-    """Suite-wide egress guard: sockets may only talk to loopback (SC #1).
+    """Suite-wide egress guard: sockets may only talk to loopback.
 
     Tests marked `wazuh` talk to a real manager on purpose and are excluded from the default run.
     """

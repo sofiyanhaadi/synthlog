@@ -1,4 +1,4 @@
-"""`synthlog run --mode realtime` (SC #14, plan Task 26): the time mapping, `--speed`, the
+"""`synthlog run --mode realtime`: the time mapping, `--speed`, the
 schedule pacer with a fake clock, lateness, a real UDP listener and Ctrl+C."""
 
 from __future__ import annotations
@@ -278,7 +278,7 @@ def test_pacer_keeps_the_count_when_interrupted():
     assert pacer.done == 2 and pacer.recorder.count == 2
 
 
-# -- a real run: UDP listener, SC #14 ----------------------------------------------------
+# -- a real run: UDP listener, delay ----------------------------------------------------
 
 
 class Udp:

@@ -1,4 +1,4 @@
-"""`workspace show` and the last run time in `workspace list` (SPEC 5.3, plan Task 28)."""
+"""`workspace show` and the last run time in `workspace list`."""
 
 from __future__ import annotations
 
