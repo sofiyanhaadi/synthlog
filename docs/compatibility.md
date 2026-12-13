@@ -19,6 +19,7 @@ as Wazuh does before analysis) and passes when the decoder named in the profile'
 | FortiGate (`traffic`, `utm/ips`) | `fortigate-firewall-v5` or `fortigate-firewall-v6` | Wazuh picks the version from the log content: generated lines with a serial that starts with `FG` match v5, anonymized samples match v6. Either is accepted. |
 | PAN-OS (`traffic`, `threat/vulnerability`) | `paloalto` | |
 | Check Point (`firewall`, `ips`) | `checkpoint-smart1` | Log Exporter format |
+| Cisco ASA (`traffic`) | `cisco-asa` | The decoder and its rules were read from the Wazuh 4.9.0 ruleset. Only the denies (106023, rule 64004, level 3) raise an alert; built and teardown messages match rule 64005, level 0. |
 | Windows Security and Sysmon, `wazuh_eventchannel` | `json` | The `win.system.*` fields must be decoded. See below. |
 | Trend Micro Vision One | none | Wazuh has no decoder for it; the JSON is only decoded generically. The profile sets no decoder. |
 

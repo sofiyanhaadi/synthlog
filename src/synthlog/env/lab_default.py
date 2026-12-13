@@ -1,9 +1,9 @@
 """The built-in lab environment: one device per profile family, and a few hosts and users.
 
 FortiGate `fgt-lab-01`, PAN-OS `pa-lab-01`, the Check Point gateway `cp-gw-01`, which is
-managed by `CP-MGMT-01`, and the Vision One tenant `v1-tenant-01`. The endpoint hosts and the
-domain users (`host` and `user` in a profile) are what a product that names endpoints, such as
-an XDR alert, points at.
+managed by `CP-MGMT-01`, the Vision One tenant `v1-tenant-01` and the Cisco ASA `asa-lab-01`.
+The endpoint hosts and the domain users (`host` and `user` in a profile) are what a product that
+names endpoints, such as an XDR alert, points at.
 """
 
 from __future__ import annotations
@@ -159,7 +159,9 @@ _FAMILIES = {
     "pa": "panw.panos",
     "cp": "checkpoint.firewall",
     "v1": "trendmicro.vision_one",
+    "asa": "cisco.asa",
 }
+_LAB_PORTS = {"asa": ("outside", "inside")}  # interface names; ("port1", "port2") for the others
 _LAB_AGENTS = ["windows_security", "sysmon", "vision_one"]
 
 
@@ -177,6 +179,7 @@ def lab_environment(seed: int = 1) -> EnvironmentFile:
     for slug, family in _FAMILIES.items():
         role = _ROLES.get(slug, "lab")
         net = slug != "v1"  # a cloud tenant sits on no network
+        wan, lan = _LAB_PORTS.get(slug, ("port1", "port2"))
         devices.append(
             EnvDevice(
                 id=f"{slug}-{role}-01",
@@ -187,8 +190,8 @@ def lab_environment(seed: int = 1) -> EnvironmentFile:
                 inline=net,
                 interfaces=(
                     {
-                        "port1": Interface(segment="internet", role="wan"),
-                        "port2": Interface(segment="lab_lan", role="lan"),
+                        wan: Interface(segment="internet", role="wan"),
+                        lan: Interface(segment="lab_lan", role="lan"),
                     }
                     if net
                     else {}

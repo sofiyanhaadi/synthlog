@@ -15,6 +15,9 @@ makes them up (`env/lab_default.py`); here they come from the environment:
   the FQDN of an environment host, or the IP of any other address (the host part of a URL).
   The source port of a network activity is an ephemeral port drawn per occurrence, so every
   device records the same one.
+- `activity.conn.*` for a network device: the same connection as a connection-tracking firewall
+  names it (`pipeline.activity.connection`). Which side is the outer one follows from the
+  segments and the roles of the device's interfaces.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ from synthlog.env.lab_default import (
     lab_device,
 )
 from synthlog.models.environment import EnvDevice, EnvironmentFile, Host
-from synthlog.pipeline.activity import http_request
+from synthlog.pipeline.activity import connection, http_request
 from synthlog.profiles.schema import Profile
 from synthlog.scenario.activity import Endpoint, HostNetwork, NetConnection, NetExploit
 
@@ -231,6 +234,23 @@ class ScenarioContext:
                 out[f"{side}.intf_role"] = intf.role
             out[f"{side}.zone"] = intf.zone or intf.segment
         return out
+
+    def _trust(self, activity: dict[str, Any], side: str) -> int:
+        """0 for an external side, 1 for a DMZ, 2 for any other (as a firewall ranks them)."""
+        segment = self.segment_of(activity.get(f"{side}.ip"), activity.get(f"{side}.host"))
+        role = str(activity.get(f"{side}.intf_role") or "").lower()
+        if role == "wan" or any(s.external and s.name == segment for s in self.env.segments):
+            return 0
+        return 1 if role == "dmz" else 2
+
+    def connection(self, device: EnvDevice, activity: dict[str, Any], key: str) -> dict[str, Any]:
+        """`conn.*` of a `net.*` activity that has its `interfaces`, as `device` tracks it.
+
+        Every record of the occurrence carries its time, so the connection lasts zero seconds.
+        """
+        number = _rng(self.seed, key, device.id, "conn").getrandbits(40)
+        inbound = self._trust(activity, "src") < self._trust(activity, "dst")
+        return connection(activity, number, inbound=inbound, timed=False)
 
     # -- activities ----------------------------------------------------------------------
 

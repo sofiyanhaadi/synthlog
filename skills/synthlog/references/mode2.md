@@ -46,6 +46,7 @@ synthlog -w infra-a env check examplecorp --json
 
 - `profile_family` comes from the product choice (SKILL.md "Choosing products"); never pick one yourself.
 - A device sees traffic between two segments it has interfaces on; its log uses those interface names, roles and zones. An address outside every segment counts as the first `external` segment.
+- Cisco ASA (`cisco.asa`): name the interfaces as the ASA does (`outside`, `inside`, `dmz`) and give each a `role` (`wan`, `dmz`, `lan`): the role decides whether a connection is logged as inbound or outbound. One allowed connection gives two lines, Built and Teardown, with the same connection number, the same time and duration 0:00:00.
 - `net.exploit` is only logged by devices with an IPS feature (`ips` for FortiGate, `threat` for PAN-OS).
 - Host agents: `windows_security` (Windows Security log), `sysmon` (Sysmon), `vision_one` (Vision One alerts, only through `detect`).
 - `org.timezone` sets the local time of device logs that write local time.

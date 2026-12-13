@@ -1,6 +1,6 @@
 ---
 name: synthlog
-description: Generate synthetic vendor security logs (FortiGate, PAN-OS, Check Point, Windows Security, Sysmon, Trend Micro Vision One and more) and send them to a SIEM for testing, with the synthlog CLI. Use when the user wants test logs for a SIEM, parser or detection rule, a simulated attack across several log sources with ground truth, a replay of a sample file, a new vendor profile from log samples, or to manage synthlog workspaces.
+description: Generate synthetic vendor security logs (FortiGate, PAN-OS, Check Point, Cisco ASA, Windows Security, Sysmon, Trend Micro Vision One and more) and send them to a SIEM for testing, with the synthlog CLI. Use when the user wants test logs for a SIEM, parser or detection rule, a simulated attack across several log sources with ground truth, a replay of a sample file, a new vendor profile from log samples, or to manage synthlog workspaces.
 ---
 
 # synthlog

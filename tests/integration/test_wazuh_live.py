@@ -39,6 +39,13 @@ def test_fortigate_profiles_decode_as_expected(profile):
     assert wazuh["passed"] and wazuh["decoder"] == "fortigate-firewall-v5"
 
 
+def test_cisco_asa_profile_decodes_as_expected():
+    result = CliRunner().invoke(
+        app, ["profile", "validate", "cisco.asa.traffic", "--wazuh", URL, "--json", *_tls_flags()]
+    )
+    assert result.exit_code == 0, result.stdout
+
+
 def test_doctor_reaches_manager():
     result = CliRunner().invoke(app, ["doctor", "--wazuh", URL, "--json", *_tls_flags()])
     assert result.exit_code == 0, result.stdout

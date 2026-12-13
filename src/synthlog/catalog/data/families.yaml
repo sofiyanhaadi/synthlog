@@ -2,5 +2,6 @@
 fortinet_fortigate: fortinet.fortigate
 panw: panw.panos
 checkpoint: checkpoint.firewall
+cisco_asa: cisco.asa
 windows: microsoft.windows
 trend_micro_vision_one: trendmicro.vision_one

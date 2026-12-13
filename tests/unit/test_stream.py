@@ -410,6 +410,7 @@ def test_every_approved_profile_with_edge_cases_is_covered():
     assert _approved_with_edge_cases() == [
         "checkpoint.firewall.firewall",
         "checkpoint.firewall.ips",
+        "cisco.asa.traffic",
         "fortinet.fortigate.traffic",
         "fortinet.fortigate.utm_ips",
         "panw.panos.threat",
@@ -423,8 +424,9 @@ def test_every_approved_profile_with_edge_cases_is_covered():
 NL = chr(10)
 QUOTING_FINDING = {"panw.panos.threat", "panw.panos.traffic"}
 # A key only edge cases write: FortiGate `forwardedfor` is in real IPS samples (requests with an
-# X-Forwarded-For header), but no pool entry of the profile sets it.
-EDGE_ONLY_KEYS = {"fortinet.fortigate.utm_ips"}
+# X-Forwarded-For header), but no pool entry of the profile sets it. The same holds for the
+# security group tags of Cisco ASA.
+EDGE_ONLY_KEYS = {"fortinet.fortigate.utm_ips", "cisco.asa.traffic"}
 
 
 def _reference(profile: Profile, tmp_path: Path, extra: list[str] | None = None) -> Path:

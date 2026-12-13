@@ -169,6 +169,7 @@ class Backfill:
         if obs.device is not None:
             env_device = self._devices[obs.device]
             context_activity.update(ctx.interfaces(env_device, context_activity))
+            context_activity.update(ctx.connection(env_device, context_activity, item.key))
             device = ctx.device(env_device, profile)
             sink_id = obs.device
         else:

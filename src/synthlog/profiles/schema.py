@@ -571,6 +571,11 @@ class EventType(_Strict):
     exclude: list[str] = Field(
         default_factory=list, description="Leave these fields out; `prefix.*` takes a group."
     )
+    mode1: dict[str, Scalar] = Field(
+        default_factory=dict,
+        description="Mode 1 only: attributes the made-up activity must have for this event type, "
+        "e.g. {proto: udp, dst.port: 53}. A scenario's own activity is never changed.",
+    )
 
     @field_validator("set", mode="before")
     @classmethod

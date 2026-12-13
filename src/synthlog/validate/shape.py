@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from collections import defaultdict
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
@@ -241,6 +242,11 @@ def _check_xml_line(
     _check_line(rendered, model, optional, _Scoped(issues, found_id))
 
 
+def _filled(line: ParsedLine, optional: set[str]) -> ParsedLine:
+    """A free-text line without its empty optional fields: they are not in the line."""
+    return replace(line, pairs=[p for p in line.pairs if p.value or p.key not in optional])
+
+
 class _TextModels:
     """Free-text reference lines grouped by the event type whose template reads them."""
 
@@ -449,13 +455,17 @@ def check_shape(
     windows = body.type == "xml" or (body.type == "json" and body.style == "wazuh_eventchannel")
     csv_models = _CsvModels(reference.lines) if body.type == "csv" else None
     xml_models = _XmlModels(reference.lines) if windows else None
-    text_models = _TextModels(reference.lines) if body.type == "text" else None
+    optional = {f.name for f in profile.fields if f.optional}
+    text_models = (
+        _TextModels([_filled(line, optional) for line in reference.lines])
+        if body.type == "text"
+        else None
+    )
     model = (
         None
         if csv_models or xml_models or text_models
         else _Model(reference.lines, nested_order=body.type != "json")
     )
-    optional = {f.name for f in profile.fields if f.optional}
     if body.type == "xml":  # profile field names, as the keys the parsed XML has
         optional = {pair_key(name) for name in optional}
     elif windows:  # ... or the keys of the parsed wazuh_eventchannel JSON
@@ -481,7 +491,7 @@ def check_shape(
             _check_xml_line(rendered, xml_models, optional, issues)
             _check_utc(rendered, issues)
         elif text_models is not None:
-            _check_text_line(rendered, text_models, optional, issues)
+            _check_text_line(_filled(rendered, optional), text_models, optional, issues)
         else:
             assert model is not None
             _check_line(rendered, model, optional, issues)

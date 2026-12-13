@@ -177,7 +177,8 @@ def test_lab_environment_matches_mode_1_entities_and_is_deterministic():
     assert [h.name for h in env.hosts] == [h["name"] for h in entities.hosts]
     assert [h.ip for h in env.hosts] == [h["ip"] for h in entities.hosts]
     assert [u.sid for u in env.users] == [u["sid"] for u in entities.users]
-    assert {d.id for d in env.devices} == {"fgt-lab-01", "pa-lab-01", "cp-gw-01", "v1-tenant-01"}
+    ids = {"fgt-lab-01", "pa-lab-01", "cp-gw-01", "v1-tenant-01", "asa-lab-01"}
+    assert {d.id for d in env.devices} == ids
     assert all(d.source_ip.startswith("192.0.2.") for d in env.devices)
 
 

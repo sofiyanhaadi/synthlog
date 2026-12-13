@@ -76,9 +76,9 @@ def test_list_firewall_domain_is_ordered_by_status():
     products = _json("catalog", "list", "--domain", "firewall_ngfw")["products"]
     assert len(products) == 17
     statuses = [p["status"] for p in products]
-    assert statuses[:3] == ["approved"] * 3
-    assert set(statuses[3:]) == {"samples_only"}
-    names = [p["product"].lower() for p in products[3:]]
+    assert statuses[:4] == ["approved"] * 4
+    assert set(statuses[4:]) == {"samples_only"}
+    names = [p["product"].lower() for p in products[4:]]
     assert names == sorted(names)
 
 

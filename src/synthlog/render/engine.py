@@ -523,6 +523,8 @@ class Engine:
             cum, total = self._plan_cum
             index = bisect(cum, self.rng.random() * total, 0, self._base_plans - 1)
         chosen = self._plans[index]
+        if plan is None and chosen.event.mode1:
+            activity = {**activity, **chosen.event.mode1}
         values: dict[str, Any] = {}
         ctx: Context = {
             "device": self._device_dump(device),

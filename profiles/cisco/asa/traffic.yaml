@@ -1,0 +1,125 @@
+# Cisco ASA connection messages: connections built and torn down (302013-302016, 302020, 302021)
+# and packets denied by an access list (106023). Free text: one message template per event type.
+#
+# The header is the one an ASA writes with `logging timestamp` and `logging device-id hostname`
+# (a date with a year, then `HOST : `), over syslog facility local4 (20).
+# An ASA names the less trusted interface first in the connection messages, whoever opened the
+# connection: `outer_*` is that side, `inner_*` the other one. 106023 names the source first.
+# The mapped addresses (in parentheses) equal the real ones: no NAT is modeled.
+id: cisco.asa.traffic
+vendor: Cisco
+product: ASA
+log_type: traffic
+version_ref: "ASA 9.x"
+revision: 1
+status: approved
+description: Cisco ASA connection log. Connections built and torn down (TCP, UDP, ICMP) and packets denied by an access list.
+provenance:
+  samples:
+    - elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-sgt-tag-name.log
+    - elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-302020-direction.log
+    - elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-asa-fix.log
+    - elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-asa.log
+  authored_by: {agent: claude-code, model: claude-opus-5-5, date: 2026-12-13}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-13, sha256: 7cedccdda43db72bd268e1d80a3fc80f96c7171c9c471e9b3f8644e936c0dcd7}
+format:
+  envelope: {type: pri, facility: 20, severity: {from: event.level}}
+  body:
+    type: text
+    prefix: "{time} {hostname} : %ASA-{level}-{message_id}: "
+    templates:
+      built_tcp: "Built {direction} TCP connection {conn_id} for {outer_if}:{outer_ip}/{outer_port} ({outer_ip}/{outer_port}){outer_sgt} to {inner_if}:{inner_ip}/{inner_port} ({inner_ip}/{inner_port})"
+      teardown_tcp: "Teardown TCP connection {conn_id} for {outer_if}:{outer_ip}/{outer_port}{outer_sgt} to {inner_if}:{inner_ip}/{inner_port} duration {duration} bytes {bytes} {reason} from {outer_if}"
+      built_udp: "Built {direction} UDP connection {conn_id} for {outer_if}:{outer_ip}/{outer_port} ({outer_ip}/{outer_port}){outer_sgt} to {inner_if}:{inner_ip}/{inner_port} ({inner_ip}/{inner_port})"
+      teardown_udp: "Teardown UDP connection {conn_id} for {outer_if}:{outer_ip}/{outer_port}{outer_sgt} to {inner_if}:{inner_ip}/{inner_port} duration {duration} bytes {bytes}"
+      # these two end with a space, as the real messages do
+      built_icmp: "Built {direction} ICMP connection for faddr {outer_ip}/{outer_port}{outer_sgt} gaddr {inner_ip}/{inner_port} laddr {inner_ip}/{inner_port} type {icmp_type} code {icmp_code} "
+      teardown_icmp: "Teardown ICMP connection for faddr {outer_ip}/{outer_port}{outer_sgt} gaddr {inner_ip}/{inner_port} laddr {inner_ip}/{inner_port} type {icmp_type} code {icmp_code} "
+      deny: 'Deny {proto} src {src_if}:{src_ip}/{src_port}{src_sgt} dst {dst_if}:{dst_ip}/{dst_port} by access-group "{acl}" [{ace_hash}, 0x0]'
+      deny_icmp: 'Deny icmp src {src_if}:{src_ip}{src_sgt} dst {dst_if}:{dst_ip} (type {icmp_type}, code {icmp_code}) by access-group "{acl}" [{ace_hash}, 0x0]'
+fields:
+  - {name: time, gen: time.local, fmt: "%b %d %Y %H:%M:%S"}
+  - {name: hostname, from: device.hostname}
+  - {name: level, type: int, const: 6}
+  - {name: message_id, const: "302013"}
+  - {name: direction, from: activity.conn.direction, default: inbound}
+  # The Built and Teardown messages of one connection carry the same number (Mode 2).
+  - {name: conn_id, type: int, from: activity.conn.id}
+  # Mode 2: interface names come from the environment device; Mode 1 and unmatched segments use
+  # these defaults.
+  - {name: outer_if, from: activity.conn.outer.intf, default: outside}
+  - {name: outer_ip, type: ip, from: activity.conn.outer.ip}
+  - {name: outer_port, type: int, from: activity.conn.outer.port}
+  # TrustSec security group of the outer side, `(tag:name)`; only edge cases write it.
+  - {name: outer_sgt, optional: true, const: null}
+  - {name: inner_if, from: activity.conn.inner.intf, default: dmz}
+  - {name: inner_ip, type: ip, from: activity.conn.inner.ip}
+  - {name: inner_port, type: int, from: activity.conn.inner.port}
+  - {name: duration, from: activity.conn.duration}
+  - {name: bytes, type: int, from: activity.conn.bytes}
+  - {name: reason, enum: [TCP FINs, TCP Reset-O]}
+  - {name: icmp_type, type: int, const: 8}
+  - {name: icmp_code, type: int, const: 0}
+  - {name: proto, from: activity.proto}
+  - {name: src_if, from: activity.src.intf, default: outside}
+  - {name: src_ip, type: ip, from: activity.src.ip}
+  - {name: src_port, type: int, from: activity.src.port}
+  - {name: src_sgt, optional: true, const: null}
+  - {name: dst_if, from: activity.dst.intf, default: dmz}
+  - {name: dst_ip, type: ip, from: activity.dst.ip}
+  - {name: dst_port, type: int, from: activity.dst.port}
+  - {name: acl, template: "{src_if}_access_in"}
+  # Hash of the access-list entry that denied the packet: the same entry, the same hash.
+  - {name: ace_hash, const: "0x5c1d7e42"}
+event_types:
+  # `mode1` makes the activity of a single-profile run fit the message; a scenario's activity
+  # decides its own protocol and port.
+  - name: built_tcp
+    weight: 8
+    set: {message_id: "302013"}
+  - name: teardown_tcp
+    weight: 8
+    set: {message_id: "302014"}
+  - name: built_udp
+    weight: 2
+    set: {message_id: "302015"}
+    mode1: {proto: udp, conn.inner.port: 53}
+  - name: teardown_udp
+    weight: 2
+    set: {message_id: "302016"}
+    mode1: {proto: udp, conn.inner.port: 53}
+  - name: built_icmp
+    weight: 1
+    set: {message_id: "302020"}
+    mode1: {proto: icmp, conn.inner.port: 0}
+  - name: teardown_icmp
+    weight: 1
+    set: {message_id: "302021"}
+    mode1: {proto: icmp, conn.inner.port: 0}
+  - name: deny
+    weight: 5
+    set: {message_id: "106023", level: 4}
+  - name: deny_icmp
+    weight: 1
+    set: {message_id: "106023", level: 4}
+    mode1: {proto: icmp}
+observes:
+  - {activity: net.connection, when: {outcome: allowed, proto: tcp}, event_type: built_tcp}
+  - {activity: net.connection, when: {outcome: allowed, proto: tcp}, event_type: teardown_tcp}
+  - {activity: net.connection, when: {outcome: allowed, proto: udp}, event_type: built_udp}
+  - {activity: net.connection, when: {outcome: allowed, proto: udp}, event_type: teardown_udp}
+  - {activity: net.connection, when: {outcome: allowed, proto: icmp}, event_type: built_icmp}
+  - {activity: net.connection, when: {outcome: allowed, proto: icmp}, event_type: teardown_icmp}
+  - {activity: net.connection, when: {outcome: blocked, proto: tcp}, event_type: deny}
+  - {activity: net.connection, when: {outcome: blocked, proto: udp}, event_type: deny}
+  - {activity: net.connection, when: {outcome: blocked, proto: icmp}, event_type: deny_icmp}
+edge_cases:
+  # An interface name with a hyphen, a name in capitals, and a security group after the address.
+  - {field: outer_if, value: outside-guest, source: generic}
+  - {field: src_if, value: MPLS_Internet, source: generic}
+  - {field: outer_sgt, value: "(120:Contractors)", source: "elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-sgt-tag-name.log"}
+  - {field: src_sgt, value: "(120:Contractors)", event_types: [deny], source: "elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-sgt-tag-name.log"}
+  # An access group without a name.
+  - {field: acl, value: "", source: "elastic-integrations@7500e656:packages/cisco_asa/data_stream/log/_dev/test/pipeline/test-106023-iface-with-prefix.log"}
+validation:
+  wazuh: {decoder: cisco-asa}

@@ -9,7 +9,7 @@
 Synthetic vendor security logs for SIEM testing: YAML in, vendor-format log lines out.
 
 synthlog generates security logs in the format of real products (FortiGate, PAN-OS, Check Point,
-Windows Security, Sysmon, Trend Micro Vision One and more) and sends them to a SIEM, so you can
+Cisco ASA, Windows Security, Sysmon, Trend Micro Vision One and more) and sends them to a SIEM, so you can
 test pipelines, decoders, parsers and detection rules when the real product is not in your lab.
 
 **Status:** pre-release (0.x), installed from GitHub. Formats and commands may still change.
@@ -271,6 +271,7 @@ Library profiles that are approved (`synthlog profile list --json`):
 |---|---|---|---|---|
 | Check Point Firewall | firewall | `checkpoint.firewall.firewall` | default | Log Exporter format |
 | Check Point Firewall | ips | `checkpoint.firewall.ips` | default | Log Exporter format |
+| Cisco ASA | Connections (302013-302016, 302020, 302021, 106023) | `cisco.asa.traffic` | default | Free-text messages; no NAT is modeled |
 | Fortinet FortiGate | traffic | `fortinet.fortigate.traffic` | default | |
 | Fortinet FortiGate | utm/ips | `fortinet.fortigate.utm_ips` | default | IPS signatures per CVE, see the skill's `ips-signatures` guide |
 | Microsoft Windows | Security (4624, 4625, 4648, 4672, 4720) | `microsoft.windows.security` | `xml`, `wazuh_eventchannel` | Over syslog these do not reach Wazuh's Windows rules; send them [as a Wazuh agent](#send-as-a-wazuh-agent) ([why](docs/compatibility.md#windows-events)) |

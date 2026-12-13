@@ -78,6 +78,43 @@ def http_request(activity: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def connection(
+    activity: Mapping[str, Any], number: int, *, inbound: bool, timed: bool
+) -> dict[str, Any]:
+    """`conn.*`: the connection as a firewall that tracks connections (Cisco ASA) logs it.
+
+    Such a firewall names the less trusted side first, whoever opened the connection:
+    `conn.outer.*` is that side and `conn.inner.*` the other one, each with `ip` and `port` (and
+    `intf` in Mode 2). `conn.direction` is `inbound` when the outer side opened it, else
+    `outbound`. ICMP has no ports: the side that opened it has the ICMP identifier, the other 0.
+
+    `number` gives the values every record of one connection shares: `conn.id`, `conn.bytes`
+    (the activity's `bytes` when it has them) and `conn.duration`, which is zero unless `timed`.
+    """
+    sides = {
+        "src": (activity.get("src.ip"), activity.get("src.port"), activity.get("src.intf")),
+        "dst": (
+            activity.get("dst.ip"),
+            0 if activity.get("proto") == "icmp" else activity.get("dst.port"),
+            activity.get("dst.intf"),
+        ),
+    }
+    out: dict[str, Any] = {"conn.direction": "inbound" if inbound else "outbound"}
+    outer, inner = ("src", "dst") if inbound else ("dst", "src")
+    for name, side in (("outer", outer), ("inner", inner)):
+        ip, port, intf = sides[side]
+        out[f"conn.{name}.ip"] = ip
+        out[f"conn.{name}.port"] = port
+        if intf is not None:
+            out[f"conn.{name}.intf"] = intf
+    seconds = number // 7 % 180 if timed else 0
+    given = activity.get("bytes")
+    out["conn.id"] = 1_000_000 + number % 2_000_000_000
+    out["conn.bytes"] = 300 + number // 11 % 60_000 if given is None else given
+    out["conn.duration"] = f"0:{seconds // 60:02d}:{seconds % 60:02d}"
+    return out
+
+
 def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, Any]:
     """A `net.*` activity between a documentation-range client and a lab server.
 
@@ -106,7 +143,9 @@ def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, A
         "outcome": None,
         "cve": None,
     }
-    return {**out, **http_request(out)}
+    # a number for this connection without another draw, so the caller's random stream is the same
+    number = (src_port * 2_654_435_761) ^ (int(src_ip[11:]) << 24) ^ (int(dst_ip[9:]) << 8)
+    return {**out, **http_request(out), **connection(out, number, inbound=True, timed=True)}
 
 
 def observes_exploit(profile: Any) -> bool:
