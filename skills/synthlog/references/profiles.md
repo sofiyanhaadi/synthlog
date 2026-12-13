@@ -20,6 +20,8 @@ First check that synthlog can model the format. Supported bodies are `kv`, `csv`
    ```
 
    `--select key=value` keeps only sample lines of one kind (for example `type=utm`). With `--override` the draft goes to the active workspace's `profiles/`; use it by default. Without it the draft goes to the library's `profiles/_drafts/`, which only works in a source checkout or when `library:` in the home's `config.yaml` points to a writable folder: an installed package refuses (exit 2), because its library is read-only. The draft has the envelope, body format, field order, value types, timestamp formats, values seen (pool candidates with `verified: true` and their source), and fields seen in only one sample.
+
+   CEF and LEEF samples give one event type per event ID (at most 20, the most common ones), each with its own name, severity, `csNLabel` values and keys. Select one ID with `--select deviceEventClassId=ID` (CEF) or `--select eventId=ID` (LEEF). Read the warnings: a severity the CEF standard does not allow is replaced in the draft, and a header field is renamed when a key has the same name. Values that belong together inside an event type (an action and its outcome) are still drawn separately; tie them with `set` or a `pool`.
 3. Complete what needs understanding:
    - event types (`event_types`: name, weight, `include` field groups, `set` overrides) for the kinds of events the product writes;
    - how each field gets its value: `const`, `gen` (time, counter, uuid, int, hex, ip...), `from` (environment, device, host, user, activity values), `pool` with `attr` and `match`, `template`, `enum`, plus `default`, `map`, `omit_empty`;

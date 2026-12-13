@@ -19,7 +19,6 @@ from synthlog.errors import InputError, ValidationFailed
 from synthlog.pipeline.fire import render_lines
 from synthlog.pipeline.retime import Retimer
 from synthlog.profiles import loader
-from synthlog.profiles.scaffold import SampleText, build_draft
 from synthlog.profiles.schema import (
     CefBody,
     LeefBody,
@@ -607,15 +606,6 @@ def test_retime_with_iso_time_in_the_extension():
     assert times is not None
     assert "msg=2026-11-30T07:00:00.000Z" in line
     assert "msg=2026-12-01T07:00:00.000Z" in retimer.render(line, times, timedelta(days=1))
-
-
-def test_scaffold_refuses_cef_and_leef_samples():
-    for text in (
-        "CEF:0|a|b|c|d|e|1|k=v\n",
-        "<134>Nov 30 07:00:00 host LEEF:1.0|a|b|c|d|k=v\n",
-    ):
-        with pytest.raises(InputError, match="CEF or LEEF samples yet"):
-            build_draft([SampleText(ref="synthlog:samples/x.log", text=text)], "a.b.c")
 
 
 def test_golden_fixture_profiles_load_clean():

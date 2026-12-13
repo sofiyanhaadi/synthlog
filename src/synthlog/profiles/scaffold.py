@@ -1,4 +1,4 @@
-"""Draft profile from KV, CSV or JSON sample lines: deterministic, no LLM, no network.
+"""Draft profile from KV, CSV, JSON, CEF or LEEF sample lines: deterministic, no LLM, no network.
 
 The draft gets the envelope, the merged field order, types, quoting and a placeholder value
 source per field. CSV drafts get one field per column (`colNN`, or the PAN-OS header names for
@@ -8,7 +8,8 @@ leaf path (`impactScope.desktopCount`); an array becomes one field whose `list` 
 element merged from all the elements seen. A Winlogbeat JSON document (`{"events": [...]}`)
 gives an `xml` draft: the System section as `System.*` fields and the EventData of each event
 ID as `e<ID>.<Name>` fields with one event type per ID; the order of the items comes from
-`event.original` when the events have it.
+`event.original` when the events have it. CEF and LEEF drafts get the header slots, one field
+per key, and one event type per event ID with its own name, severity and keys.
 """
 
 from __future__ import annotations
@@ -25,13 +26,26 @@ from pydantic import ValidationError
 
 from synthlog.errors import InputError, ValidationFailed
 from synthlog.models.validation import SampleUse
-from synthlog.profiles.schema import CsvBody, KvBody, Profile, check_references
+from synthlog.profiles.schema import (
+    CEF_SEVERITY_WORDS,
+    CefBody,
+    CefHeader,
+    CsvBody,
+    KvBody,
+    LeefBody,
+    LeefHeader,
+    Profile,
+    cef_severity_ok,
+    check_references,
+)
 from synthlog.render.formats.csv import needs_quotes
 from synthlog.render.formats.kv import to_text
 from synthlog.validate.parsers import envelope
+from synthlog.validate.parsers.cef import CefParseError, parse_cef
 from synthlog.validate.parsers.csv import CsvParseError, parse_csv
 from synthlog.validate.parsers.json import JsonParseError, parse_json
 from synthlog.validate.parsers.kv import KvPair, KvParseError, parse_kv
+from synthlog.validate.parsers.leef import LeefParseError, parse_leef
 from synthlog.validate.parsers.winlogbeat import (
     WinEvent,
     WinlogbeatError,
@@ -137,7 +151,8 @@ def _field_type(values: list[str]) -> str:
     if shapes == {"int"} and all(_canonical_int(v) for v in values):
         return "int"
     if shapes <= {"int", "float"} and "float" in shapes:
-        return "float"
+        # 10.10 and 1.50 would lose a digit as numbers, and 5 next to 1.5 would become 5.0
+        return "float" if all(str(float(v)) == v for v in values) else "str"
     if shapes == {"ipv4"}:
         return "ip"
     return "str"
@@ -245,18 +260,23 @@ def build_draft(
     today: date | None = None,
     version_ref: str | None = None,
 ) -> Draft:
-    """Read KV or CSV lines from `samples`, keep those matching `select`, write a draft profile."""
+    """Read `samples`, keep the lines matching `select`, write a draft profile."""
     select = select or {}
     parts = profile_id.split(".")
     if len(parts) != 3:
         raise InputError(f"invalid --id '{profile_id}'; use vendor.product.log_type")
-    for sample in samples:
-        for raw in sample.text.split("\n"):
-            if envelope.split(raw.rstrip("\r")).body.startswith(("CEF:", "LEEF:")):
-                raise InputError(
-                    "profile scaffold does not support CEF or LEEF samples yet; "
-                    "write the profile by hand (body type cef or leef)"
-                )
+    if (pipe := _pipe_kind(samples)) is not None:
+        return _build_pipe_draft(
+            samples,
+            profile_id,
+            pipe,
+            select=select,
+            vendor=vendor,
+            product=product,
+            log_type=log_type,
+            today=today,
+            version_ref=version_ref,
+        )
     if any(looks_like_document(sample.text) for sample in samples):
         return _build_xml_draft(
             samples,
@@ -952,3 +972,341 @@ def _build_xml_draft(
         distinct_fields=[],
         warnings=warnings,
     )
+
+
+# --- CEF and LEEF -----------------------------------------------------------------------------
+
+_CEF_VERSION = re.compile(r"^CEF:(\d+)\|")
+_LEEF_HEAD = re.compile(r"^LEEF:([12]\.0)(?:\|[^|]*){4}\|(?:([^|]*)\|)?")
+# Keys that hold a time without saying so (CEF: rt, art, start, end, mrt).
+_TIME_KEYS = frozenset({"rt", "art", "mrt", "start", "end"})
+# The CEF and LEEF text times, `Nov 30 2026 14:05:12` with or without milliseconds.
+_TEXT_TIMES = (
+    (re.compile(r"^[A-Z][a-z]{2} \d{2} \d{4} \d{2}:\d{2}:\d{2}$"), "%b %d %Y %H:%M:%S"),
+    (re.compile(r"^[A-Z][a-z]{2} \d{2} \d{4} \d{2}:\d{2}:\d{2}\.\d{3}$"), "%b %d %Y %H:%M:%S.%L"),
+)
+
+
+@dataclass(frozen=True)
+class _Event:
+    """One CEF or LEEF sample line: the header values in order, then its key=value pairs."""
+
+    head: list[str]
+    pairs: dict[str, str]
+    envelope: str
+    pri: int | None
+    syslog: dict[str, str] | None  # the RFC 5424 header fields
+    body: tuple[str, str]  # CEF version and "", or LEEF version and delimiter as written
+
+
+def _pipe_kind(samples: list[SampleText]) -> str | None:
+    """`cef` or `leef` when some line carries such a body."""
+    kinds: set[str] = set()
+    for sample in samples:
+        for line in _lines(sample):
+            body = envelope.split(line).body
+            if body.startswith(("- CEF:", "- LEEF:")):
+                raise InputError(
+                    "the samples have an RFC 5424 header whose structured data is '-' before the "
+                    "CEF or LEEF body; synthlog cannot write that header yet"
+                )
+            if body.startswith("CEF:"):
+                kinds.add("cef")
+            elif body.startswith("LEEF:"):
+                kinds.add("leef")
+    if len(kinds) > 1:
+        raise InputError("the samples mix CEF and LEEF lines; scaffold one format at a time")
+    return kinds.pop() if kinds else None
+
+
+def _pipe_event(line: str, kind: str) -> _Event | None:
+    split = envelope.split(line)
+    try:
+        if kind == "cef":
+            pairs = parse_cef(split.body, CefBody(type="cef"))
+            version = _CEF_VERSION.match(split.body)
+            if version is None or version[1] not in ("0", "1"):
+                return None
+            written, size = (version[1], ""), 6
+        else:
+            pairs = parse_leef(split.body, LeefBody(type="leef"))
+            head = _LEEF_HEAD.match(split.body)
+            if head is None:
+                return None
+            written, size = (head[1], (head[2] or "") if head[1] == "2.0" else ""), 4
+    except (CefParseError, LeefParseError):
+        return None
+    pri = int(m[1]) if (m := _PRI.match(line)) and int(m[1]) // 8 <= 23 else None
+    return _Event(
+        head=[p.value for p in pairs[:size]],
+        pairs={p.key: p.value for p in _first_pairs(pairs[size:])},
+        envelope=split.type,
+        pri=pri,
+        syslog=envelope.rfc5424_header(line),
+        body=written,
+    )
+
+
+def _header_names(kind: str, keys: set[str]) -> tuple[list[str], dict[str, str]]:
+    """The profile field of each header slot, and the `header:` block when one is renamed.
+
+    A slot keeps its default name unless a key of the pairs has that name too.
+    """
+    header = CefHeader() if kind == "cef" else LeefHeader()
+    names: list[str] = []
+    renamed: dict[str, str] = {}
+    for slot, default in header.model_dump().items():
+        name = default
+        while name in keys:
+            name = "header" + name[0].upper() + name[1:]
+        if name != default:
+            renamed[slot] = name
+        names.append(name)
+    return names, renamed
+
+
+def _cef_severity(value: str) -> str:
+    """The CEF severity `value` stands for: some products write `high` or leave it empty."""
+    if cef_severity_ok(value):
+        return value
+    words = {w.lower(): w for w in CEF_SEVERITY_WORDS}
+    return words.get(value.strip().lower(), "Unknown")
+
+
+def _pipe_source(name: str, kind: str, values: list[str], warnings: list[str]) -> dict[str, Any]:
+    """Value source of one pair: a time by its form, or the generic guess."""
+    for pattern, fmt in _TEXT_TIMES:
+        if all(pattern.match(v) for v in values):
+            return {"gen": "time.local", "fmt": fmt}
+    return _source("time" if name in _TIME_KEYS else name, kind, values, warnings)
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:40].rstrip("_")
+
+
+def _type_name(group: list[_Event], event_id: str, kind: str, used: set[str]) -> str:
+    """An event type name from the event's name (CEF) or ID, unique in the profile."""
+    titles = {e.head[4] for e in group} if kind == "cef" else {event_id}
+    base = _slug(titles.pop()) if len(titles) == 1 else ""
+    if not base or not base[0].isalpha():
+        base = f"event_{_slug(event_id)}".rstrip("_")
+    name, n = base, 2
+    while name in used:
+        name, n = f"{base}_{n}", n + 1
+    used.add(name)
+    return name
+
+
+def _build_pipe_draft(
+    samples: list[SampleText],
+    profile_id: str,
+    kind: str,
+    *,
+    select: dict[str, str],
+    vendor: str | None,
+    product: str | None,
+    log_type: str | None,
+    today: date | None,
+    version_ref: str | None,
+) -> Draft:
+    """CEF or LEEF: the header slots, one field per key, one event type per event ID."""
+    parts = profile_id.split(".")
+    read = [(sample, [_pipe_event(x, kind) for x in _lines(sample)]) for sample in samples]
+    keys = {k for _, found in read for e in found if e is not None for k in e.pairs}
+    names, renamed = _header_names(kind, keys)
+    events: list[_Event] = []
+    uses: list[SampleUse] = []
+    for sample, found in read:
+        parsed = [e for e in found if e is not None]
+        chosen = [
+            e
+            for e in parsed
+            if all(
+                {**e.pairs, **dict(zip(names, e.head, strict=True))}.get(k) == to_text(v)
+                for k, v in select.items()
+            )
+        ]
+        events += chosen
+        uses.append(
+            SampleUse(
+                ref=sample.ref,
+                lines=len(found),
+                selected=len(chosen),
+                unparsed=len(found) - len(parsed),
+            )
+        )
+    if not events:
+        wanted = ", ".join(f"{k}={v}" for k, v in select.items())
+        raise InputError(
+            "no sample line matches --select"
+            + (f" ({wanted})" if wanted else "; no parsable lines in the samples")
+        )
+    warnings: list[str] = []
+    env_kind = Counter(e.envelope for e in events).most_common(1)[0][0]
+    framed = [e for e in events if e.envelope == env_kind]
+    if len(framed) < len(events):
+        warnings.append(
+            f"the samples have different syslog headers; the draft follows '{env_kind}' "
+            f"({len(framed)} of {len(events)} lines)"
+        )
+    pris = [e.pri for e in framed if e.pri is not None]
+    if env_kind == "rfc5424":
+        env = _rfc5424_envelope(pris, [e.syslog for e in framed if e.syslog])
+    else:
+        env = _envelope(pris, env_kind)[1]
+
+    bodies = Counter(e.body for e in events)
+    version, delimiter = bodies.most_common(1)[0][0]
+    if len(bodies) > 1:
+        warnings.append(
+            f"the samples use {len(bodies)} different {kind.upper()} versions or delimiters; "
+            "the draft follows the most common one"
+        )
+    body: dict[str, Any] = {"type": kind, "version": int(version) if kind == "cef" else version}
+    if delimiter:
+        body["delimiter"] = delimiter
+    if renamed:
+        body["header"] = renamed
+        warnings.append(
+            "header fields renamed because a key has the same name: " + ", ".join(renamed.values())
+        )
+
+    heads = [[e.head[i] for e in events] for i in range(len(names))]
+    if kind == "cef":
+        fixed = [_cef_severity(v) for v in heads[5]]
+        if wrong := sorted({a for a, b in zip(heads[5], fixed, strict=True) if a != b}):
+            warnings.append(
+                "severity is not 0-10 or a CEF word in the samples ("
+                + ", ".join(f"'{v}'" for v in wrong)
+                + "); the draft uses the nearest CEF word or Unknown"
+            )
+        heads[5] = fixed
+    fields: list[dict[str, Any]] = []
+    for name, values in zip(names, heads, strict=True):
+        # versions and IDs are text: 10.10 is not the number 10.1
+        field_kind = "int" if name == names[-1] and kind == "cef" else "str"
+        if field_kind == "int" and _field_type(values) != "int":
+            field_kind = "str"
+        spec: dict[str, Any] = {"name": name, "type": field_kind}
+        if field_kind == "int":
+            numbers = list(dict.fromkeys(int(v) for v in values))
+            spec.update({"const": numbers[0]} if len(numbers) == 1 else {"enum": numbers})
+        else:
+            # header text is never a time or a number, so no generator is guessed for it
+            distinct = list(dict.fromkeys(values))
+            if len(distinct) > MAX_ENUM:
+                warnings.append(
+                    f"'{name}' has {len(distinct)} distinct values; enum keeps the first 20"
+                )
+            spec.update(
+                {"const": distinct[0]} if len(distinct) == 1 else {"enum": distinct[:MAX_ENUM]}
+            )
+        fields.append(spec)
+    order: list[str] = []
+    seen: dict[str, list[str]] = {}
+    for event in events:
+        _merge_order(order, list(event.pairs))
+        for key, value in event.pairs.items():
+            seen.setdefault(key, []).append(value)
+    for key in order:
+        field_kind = _field_type(seen[key])
+        spec = {"name": key, "type": field_kind}
+        spec.update(_pipe_source(key, field_kind, seen[key], warnings))
+        if len(seen[key]) < len(events):
+            spec["optional"] = True
+        fields.append(spec)
+
+    event_types = _pipe_event_types(events, kind, names, heads, order, warnings)
+    day = today or date.today()
+    out = [
+        f"id: {profile_id}",
+        f"vendor: {_flow(vendor or _title(parts[0]))}",
+        f"product: {_flow(product or _title(parts[1]))}",
+        f"log_type: {_flow(log_type or parts[2])}",
+        *([f"version_ref: {_flow(version_ref)}"] if version_ref else []),
+        "revision: 1",
+        "status: draft",
+        "provenance:",
+        "  samples:",
+        *(f"    - {_flow(s.ref)}" for s in samples),
+    ]
+    if select:
+        out.append(f"  select: {_flow(select)}")
+    out += [
+        f"  authored_by: {_flow({'agent': 'synthlog-scaffold', 'date': day})}",
+        "format:",
+        f"  envelope: {_flow(env)}",
+        f"  body: {_flow(body)}",
+        "fields:",
+        *(f"  - {_flow(f)}" for f in fields),
+        "event_types:",
+        *(f"  - {_flow(e)}" for e in event_types),
+    ]
+    text = "\n".join(out) + "\n"
+    _check_loads(text)
+    return Draft(
+        text=text,
+        samples=uses,
+        fields=len(fields),
+        envelope=env_kind,
+        single_line_fields=[k for k in order if len(seen[k]) == 1] if len(events) > 1 else [],
+        distinct_fields=[
+            k for k in order if len(seen[k]) > 1 and len(set(seen[k])) == len(seen[k])
+        ],
+        warnings=warnings,
+    )
+
+
+def _pipe_event_types(
+    events: list[_Event],
+    kind: str,
+    names: list[str],
+    heads: list[list[str]],
+    order: list[str],
+    warnings: list[str],
+) -> list[dict[str, Any]]:
+    """One event type per event ID, so that an ID keeps its own name, severity and keys.
+
+    `set` holds what the header and the custom labels (`cs1Label`) are for this ID; `exclude`
+    the keys no line of this ID has.
+    """
+    id_at = 3  # both headers: vendor, product, version, event ID
+    groups: dict[str, list[int]] = {}
+    for at, event_id in enumerate(heads[id_at]):
+        groups.setdefault(event_id, []).append(at)
+    if len(groups) == 1:
+        return [{"name": "default"}]
+    if len(groups) > MAX_ENUM:
+        warnings.append(
+            f"the samples have {len(groups)} event IDs; the draft has event types for the "
+            f"{MAX_ENUM} most common ones, use --select {names[id_at]}=ID for another"
+        )
+        common = sorted(groups, key=lambda i: -len(groups[i]))[:MAX_ENUM]
+        groups = {i: g for i, g in groups.items() if i in common}
+    out: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for event_id, group in groups.items():
+        mine = [events[at] for at in group]
+        changed: dict[str, Any] = {}
+        for name, values in zip(names, heads, strict=True):
+            found = list(dict.fromkeys(values[at] for at in group))
+            if set(found) != set(values):
+                number = name == names[-1] and kind == "cef" and _field_type(values) == "int"
+                typed = [int(v) if number else v for v in found[:MAX_ENUM]]
+                changed[name] = typed[0] if len(typed) == 1 else {"enum": typed}
+        for key in order:
+            labels = {e.pairs[key] for e in mine if key in e.pairs}
+            everywhere = {e.pairs[key] for e in events if key in e.pairs}
+            if key.endswith("Label") and len(labels) == 1 and labels != everywhere:
+                changed[key] = labels.pop()
+        item: dict[str, Any] = {
+            "name": _type_name(mine, event_id, kind, used),
+            "weight": len(group),
+        }
+        if changed:
+            item["set"] = changed
+        if absent := [k for k in order if not any(k in e.pairs for e in mine)]:
+            item["exclude"] = absent
+        out.append(item)
+    return out

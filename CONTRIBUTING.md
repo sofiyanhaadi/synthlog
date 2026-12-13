@@ -81,8 +81,10 @@ synthlog profile scaffold SAMPLE [SAMPLE ...] --id vendor.product.log_type
 
 Each `SAMPLE` is a reference such as `elastic-integrations@7500e656:packages/...` (downloaded by
 `samples fetch`) or `synthlog:samples/...`. The scaffold writes a draft with the envelope, body
-format, field order, value types, timestamp formats and the values it saw. You complete event
-types, the mapping of fields to scenario activity attributes, pools, edge cases and `observes`.
+format, field order, value types, timestamp formats and the values it saw. It reads KV, CSV, JSON,
+CEF, LEEF and Winlogbeat samples; CEF, LEEF and Windows samples also give one event type per event
+ID. You complete event types, the mapping of fields to scenario activity attributes, pools, edge
+cases and `observes`.
 `synthlog skill show profiles` is a longer guide.
 
 ### Sample data
