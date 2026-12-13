@@ -10,7 +10,9 @@ from typing import Any
 
 import pytest
 
+from synthlog.env.lab_default import lab_device
 from synthlog.models.environment import EnvironmentFile
+from synthlog.pipeline.activity import synthetic_activity
 from synthlog.pipeline.fire import render_lines
 from synthlog.profiles.loader import load_file
 from synthlog.profiles.schema import check_references
@@ -146,3 +148,20 @@ def test_icmp_side_that_pings_carries_the_identifier():
 def test_mode1_attributes_never_change_a_scenario_activity():
     built, _ = _mode2(src=WEB, dst=DMZ, port=4500, proto="udp")
     assert f" to dmz:{DMZ}/4500 " in built  # not the 53 of the profile's `mode1`
+
+
+def test_an_edge_case_always_shows_in_the_message():
+    for event in PROFILE.event_types:
+        plain, edged = (
+            Engine(PROFILE, random.Random(1), event=event.name, edge_rate=rate)
+            for rate in (0.0, 1.0)
+        )
+        device = lab_device(PROFILE, random.Random(1))
+        for _ in range(40):
+            activity = synthetic_activity(random.Random(3))
+            got = edged.render(device, activity, START)
+            if got.edge_case is not None:
+                before = plain.render(device, activity, START)
+                wanted = {c.value for c in PROFILE.edge_cases if c.field == got.edge_case}
+                assert got.line != before.line, (event.name, got.edge_case)
+                assert any(str(value) in got.line for value in wanted)

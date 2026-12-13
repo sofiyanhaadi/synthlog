@@ -218,7 +218,7 @@ class Engine:
             [
                 case
                 for case in profile.edge_cases
-                if case.field in plan.present
+                if case.field in self._written(plan)
                 and (case.event_types is None or plan.event.name in case.event_types)
             ]
             for plan in self._plans
@@ -230,6 +230,24 @@ class Engine:
         self._env_type = env.type
         self._pri_base = env.facility * 8
         self._kv = [self._compile_line(plan) for plan in self._plans]
+
+    def _written(self, plan: _Plan) -> frozenset[str]:
+        """Fields that show in a line of this plan: the ones an edge case is of use for.
+
+        A free-text message only has the fields of its template, and those they are built from.
+        """
+        body = self.format.body
+        if body.type != "text" or plan.event.name not in body.templates:
+            return plan.present
+        specs = {f.name: f.spec for f in plan.order}
+        found: set[str] = set()
+        pending = [text for kind, text in body.parts(plan.event.name) if kind == "field"]
+        while pending:
+            name = pending.pop()
+            if name in specs and name not in found:
+                found.add(name)
+                pending.extend(_deps(specs[name]))
+        return plan.present & found
 
     def _compile_line(self, plan: _Plan) -> Callable[[dict[str, Any], set[str]], str]:
         """The body formatter of one plan for the line-built bodies

@@ -19,9 +19,29 @@ as Wazuh does before analysis) and passes when the decoder named in the profile'
 | FortiGate (`traffic`, `utm/ips`) | `fortigate-firewall-v5` or `fortigate-firewall-v6` | Wazuh picks the version from the log content: generated lines with a serial that starts with `FG` match v5, anonymized samples match v6. Either is accepted. |
 | PAN-OS (`traffic`, `threat/vulnerability`) | `paloalto` | |
 | Check Point (`firewall`, `ips`) | `checkpoint-smart1` | Log Exporter format |
-| Cisco ASA (`traffic`) | `cisco-asa` | The decoder and its rules were read from the Wazuh 4.9.0 ruleset. Only the denies (106023, rule 64004, level 3) raise an alert; built and teardown messages match rule 64005, level 0. |
+| Cisco ASA (`traffic`) | `cisco-asa` | Which fields are read depends on the message. See [below](#cisco-asa). |
 | Windows Security and Sysmon, `wazuh_eventchannel` | `json` | The `win.system.*` fields must be decoded. See below. |
 | Trend Micro Vision One | none | Wazuh has no decoder for it; the JSON is only decoded generically. The profile sets no decoder. |
+
+### Cisco ASA
+
+Every message of the profile was run through `/logtest` of a Wazuh 4.9.0 manager. All of them
+get the `cisco-asa` decoder, but Wazuh does not read the addresses of every message:
+
+| Message | Fields decoded | Rule id (level) |
+|---|---|---|
+| 106023, TCP or UDP | addresses, ports, protocol, action | 64004 (3) |
+| 106023, ICMP | none | 64004 (3) |
+| 302013, 302014, 302016 | interfaces, addresses, ports, connection number | 64005 (0) |
+| 302015, 302020 | message id only | 64005 (0) |
+| 302021 | none | 64005 (0) |
+
+- Only the denies raise an alert. Ten of them within two minutes also raise 64031 (level 10, a
+  frequency rule).
+- `src_ip` and `dst_ip` follow the order in the message. For an outbound connection the ASA names
+  the outside server first, so Wazuh reports the server as `src_ip`.
+- A security group tag after the address (an edge case of the profile) ends up in the port field,
+  and 302013 then has no decoded fields.
 
 ### Windows events
 
