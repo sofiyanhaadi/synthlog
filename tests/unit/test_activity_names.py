@@ -111,3 +111,29 @@ def test_a_scenario_still_gets_the_smb_signature_by_its_cve():
     activity = {**synthetic_activity(random.Random(1)), "dst.port": 445, "cve": "CVE-2017-0144"}
     del activity["service"]  # scenario activities have none
     assert _attacks(activity, 5) == {"MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution"}
+
+
+def _fortigate_ips(**exploit) -> str:
+    activity = NetExploit.model_validate(
+        {"type": "net.exploit", "src": "203.0.113.77", "dst": "host:portal", **exploit}
+    )
+    profile = load_file(PROFILES / "fortinet/fortigate/utm_ips.yaml")
+    engine = Engine(profile, random.Random(3), run={"seed": 3})
+    device = lab_device(profile, random.Random(3))
+    return engine.render(device, CTX.activity(activity, "detected", "k"), START).line
+
+
+def test_an_smb_attack_has_no_web_fields_in_the_ips_log():
+    line = _fortigate_ips(port=445, cve="CVE-2017-0144")
+    assert 'attack="MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution"' in line
+    assert 'service="SMB"' in line and "dstport=445" in line
+    for key in (" hostname=", " url=", " agent=", " httpmethod="):
+        assert key not in line
+
+
+def test_a_web_attack_keeps_its_web_fields_on_any_port():
+    plain = _fortigate_ips(port=443, cve="CVE-2021-44228")
+    assert ' hostname="portal.example.com"' in plain and ' url="/"' in plain
+    assert " httpmethod=" in plain
+    odd_port = _fortigate_ips(port=9200, cve="CVE-2021-44228", url="/login")
+    assert ' url="/login"' in odd_port and ' hostname="portal.example.com"' in odd_port

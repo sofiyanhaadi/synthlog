@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import random
+from collections.abc import Mapping
 from typing import Any
 
 _URLS = (
@@ -24,6 +25,7 @@ _USER_AGENTS = (
 )
 _DST_PORTS = (80, 443, 22, 3389)
 _WEB_PORTS = (80, 443)
+HTTP_PORTS = frozenset({80, 443, 8000, 8008, 8080, 8443, 8888})
 
 
 _POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -59,6 +61,23 @@ def process_activity(rng: random.Random, user: dict[str, Any]) -> dict[str, Any]
     }
 
 
+def http_request(activity: Mapping[str, Any]) -> dict[str, Any]:
+    """`http.host`, `http.path` and `http.method` when the activity is a web request, else {}.
+
+    It is one when it has a URL or a user agent, or goes to a usual web port. An attack on
+    another service (SMB, RDP) has no request, so a profile leaves those fields out. The method
+    follows from the source port, so that it needs no random draw.
+    """
+    web = activity.get("dst.port") in HTTP_PORTS
+    if not (web or activity.get("url") or activity.get("user_agent")):
+        return {}
+    return {
+        "http.host": activity.get("dst.name"),
+        "http.path": activity.get("url") or "/",
+        "http.method": "POST" if (activity.get("src.port") or 0) % 2 else "GET",
+    }
+
+
 def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, Any]:
     """A `net.*` activity between a documentation-range client and a lab server.
 
@@ -74,7 +93,7 @@ def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, A
     port = rng.choice(_WEB_PORTS if exploit else _DST_PORTS)
     url, agent = rng.choice(_URLS), rng.choice(_USER_AGENTS)
     web = port in _WEB_PORTS
-    return {
+    out = {
         "src.ip": src_ip,
         "dst.ip": dst_ip,
         "dst.name": dst_ip,
@@ -87,6 +106,7 @@ def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, A
         "outcome": None,
         "cve": None,
     }
+    return {**out, **http_request(out)}
 
 
 def observes_exploit(profile: Any) -> bool:

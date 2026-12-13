@@ -34,6 +34,7 @@ from synthlog.env.lab_default import (
     lab_device,
 )
 from synthlog.models.environment import EnvDevice, EnvironmentFile, Host
+from synthlog.pipeline.activity import http_request
 from synthlog.profiles.schema import Profile
 from synthlog.scenario.activity import Endpoint, HostNetwork, NetConnection, NetExploit
 
@@ -262,6 +263,8 @@ class ScenarioContext:
             self._endpoint(out, "dst", activity.dst)
             out["dst.port"] = activity.port
             out["src.port"] = sport
+            if isinstance(activity, NetExploit):
+                out.update(http_request(out))
         elif isinstance(activity, HostNetwork):
             host = self._hosts.get(activity.host.lower())
             if host is not None:

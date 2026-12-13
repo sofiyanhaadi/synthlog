@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: utm/ips
 version_ref: "FortiOS 7.4"
-revision: 6
+revision: 7
 status: approved
 description: FortiGate IPS signature log. One line per detected or blocked IPS signature hit.
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
   select: {type: utm, subtype: ips}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-13, sha256: abfea01be80cad9376aee2fd681af6888f8499e40d7799a943bf94094bd40ddd}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-13, sha256: cf5b0821d57d614f0f2803f0fd8972d32b3f2454aa973a1d9632d302cce57369}
 format:
   envelope:
     type: pri
@@ -50,18 +50,19 @@ fields:
   - {name: sessionid, type: int, gen: int, args: {min: 1000, max: 2000000000}}
   - {name: action, enum: [dropped, detected, reset, pass]}
   - {name: proto, type: int, from: activity.proto, map: {tcp: 6, udp: 17, icmp: 1}}
-  - {name: service, from: activity.dst.port, map: {"80": HTTP, "443": HTTPS, "22": SSH, "3389": RDP}}
+  - {name: service, from: activity.dst.port, map: {"80": HTTP, "443": HTTPS, "22": SSH, "445": SMB, "3389": RDP}}
   - {name: policyid, type: int, pool: policies, attr: policyid}
   - {name: poluuid, pool: policies, attr: poluuid}
   - {name: policytype, const: policy}
   - {name: attack, pool: ips_signatures, attr: name, match: {cve: activity.cve, service: activity.service}}
   - {name: srcport, type: int, from: activity.src.port}
   - {name: dstport, type: int, from: activity.dst.port}
-  # The host a client named: the server's FQDN in a scenario, its IP otherwise.
-  - {name: hostname, from: activity.dst.name}
-  - {name: url, from: activity.url, default: "/"}
+  # hostname, url, agent and httpmethod belong to a web request: an attack on another service
+  # (SMB, RDP) has none. hostname is the server's FQDN in a scenario, its IP otherwise.
+  - {name: hostname, from: activity.http.host, optional: true}
+  - {name: url, from: activity.http.path, optional: true}
   - {name: agent, from: activity.user_agent, optional: true}
-  - {name: httpmethod, enum: [GET, POST], optional: true}
+  - {name: httpmethod, from: activity.http.method, optional: true}
   - {name: direction, enum: [incoming, outgoing]}
   - {name: attackid, type: int, pool: ips_signatures, attr: id, match: {cve: activity.cve, service: activity.service}}
   - {name: profile, pool: policies, attr: profile}
