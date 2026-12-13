@@ -85,3 +85,29 @@ def test_fortigate_traffic_policy_follows_the_interface_roles():
         activity["dst.intf_role"] = dst
         line = engine.render(device, activity, START, host=host, user=user).line
         assert f'srcintfrole="{src}"' in line and f'policyname="{name}"' in line
+
+
+def test_service_names_web_connections_only():
+    for seed in range(40):
+        activity = synthetic_activity(random.Random(seed))
+        assert activity["service"] == ("web" if activity["dst.port"] in (80, 443) else None)
+
+
+def _attacks(activity: dict, count: int) -> set[str]:
+    profile = load_file(PROFILES / "fortinet/fortigate/utm_ips.yaml")
+    engine = Engine(profile, random.Random(3), run={"seed": 3})
+    device = lab_device(profile, random.Random(3))
+    lines = [engine.render(device, activity, START).line for _ in range(count)]
+    return {line.split(' attack="')[1].split('"')[0] for line in lines}
+
+
+def test_mode1_draws_only_web_signatures():
+    names = _attacks(synthetic_activity(random.Random(1), exploit=True), 400)
+    assert len(names) > 10
+    assert not [n for n in names if "SMB" in n or "Netlogon" in n]
+
+
+def test_a_scenario_still_gets_the_smb_signature_by_its_cve():
+    activity = {**synthetic_activity(random.Random(1)), "dst.port": 445, "cve": "CVE-2017-0144"}
+    del activity["service"]  # scenario activities have none
+    assert _attacks(activity, 5) == {"MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution"}

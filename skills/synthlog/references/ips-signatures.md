@@ -21,11 +21,14 @@ Never edit the library profile for this. In the workspace (`-w NAME`):
    - cve: CVE-YYYY-NNNNN
      name: Vendor.Product.Signature.Name       # exactly as on the vendor page
      id: 12345                                 # exactly as on the vendor page
+     service: web                              # FortiGate only, see below
      severity: high
      msg: "<group>: Vendor.Product.Signature.Name"
      verified: true
      source: "https://<vendor page URL>"
    ```
+
+   `service` (FortiGate): `web` when the attack goes over HTTP(S), else a short name such as `smb`. Mode 1 only makes web connections, so it draws only `web` entries; an entry without `service` is never drawn there. Mode 2 picks the entry by its CVE and ignores `service`.
 
    `verified: true` only when you read the name and the ID on the vendor's page yourself (or the user pasted them from it). Anything you inferred (severity from CVSS, the `msg` group prefix) is noted in a YAML comment.
 4. `synthlog -w NAME profile validate ID --mark --json`, then `synthlog -w NAME scenario check SCENARIO --json` to confirm the warning is gone.

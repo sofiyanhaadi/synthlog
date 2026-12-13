@@ -42,8 +42,9 @@ definitions from `GET /rules` and tests their field conditions against the decod
 | 4672 | 67028 |
 | 4720 | 60109 |
 
-4648 has no rule of its own. The rule ids for Sysmon events in the Sysmon profile were
-written from memory and have not been confirmed against a manager yet.
+4648 has no rule of its own. The Sysmon profile records the base rules 61603 (event 1), 61605
+(event 3) and 61613 (event 11), read from the Wazuh 4.9.0 ruleset. They are level 0: they raise
+no alert themselves, only the more specific rules below them do.
 
 ### The agent path
 
@@ -63,7 +64,8 @@ this way. Rule ids of the alerts, as facts only:
 | Sysmon 11 (3 events) | 92213, three times |
 | Sysmon 1 (5 events) and 3 (4 events) | none |
 
-Windows Security 4624 raised the more specific rules instead of 60106. Lines of other products
+Windows Security 4624 raised the more specific rules instead of 60106. The Sysmon 1 and 3 events
+matched no rule above the level 0 base rules. Lines of other products
 were tested on this path only against a simulated manager.
 
 | Line | Sent as |

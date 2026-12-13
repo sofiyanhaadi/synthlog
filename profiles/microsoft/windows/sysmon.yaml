@@ -36,7 +36,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: sysmon
 version_ref: Sysmon event schema of the samples (event 1 and 3 version 5, event 11 version 2)
-revision: 3
+revision: 4
 status: approved
 description: Sysmon events as XML, one per line, from an EXAMPLECORP endpoint (process create, network connect, file create).
 provenance:
@@ -44,7 +44,7 @@ provenance:
     - elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json
     - synthlog:samples/windows/sysmon/11-file-create.json
   authored_by: {agent: claude-code, model: claude-haiku-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 9a76cffd490cb7a3317820b402b347a714a8894c97582179cc2b27e914649d35}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-13, sha256: 081c24a1b379c0bc9f815bbb91450f9f3913ffa69cc99cd085b82eb8294f9245}
 format:
   name: xml
   envelope: {type: none}
@@ -198,10 +198,10 @@ validation:
     decoder: json
     fields: [win.system.providerName, win.system.channel, win.system.eventID, win.eventdata.image]
     rules_check: definition
-    # Rule IDs per Sysmon event ID in the Wazuh 4.x Sysmon ruleset. Not confirmed from this file:
-    # `profile validate --wazuh` reads each one from GET /rules and fails if it is missing or its
-    # conditions do not match the decoded event.
+    # Base rule per Sysmon event ID, read from the Wazuh 4.9.0 ruleset (13 December 2026). All
+    # three are level 0: they raise no alert themselves, only more specific rules below them do
+    # (for example 92213 for an executable written to a Temp folder, event 11).
     rules:
-      "1": "61603"  # Sysmon - Event 1: Process creation (unverified)
-      "3": "61605"  # Sysmon - Event 3: Network connection (unverified)
-      "11": "61613"  # Sysmon - Event 11: File created (unverified)
+      "1": "61603"  # Sysmon - Event 1: Process creation
+      "3": "61605"  # Sysmon - Event 3: Network connection
+      "11": "61613"  # Sysmon - Event 11: File created

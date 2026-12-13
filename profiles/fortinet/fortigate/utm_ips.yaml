@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: utm/ips
 version_ref: "FortiOS 7.4"
-revision: 5
+revision: 6
 status: approved
 description: FortiGate IPS signature log. One line per detected or blocked IPS signature hit.
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - synthlog:samples/fortinet_fortigate/log/utm-ips-log4shell.log
   select: {type: utm, subtype: ips}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 5a75b638e156625146e4d5c5c481c882a96c05ef197495760880c14361191fbd}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-13, sha256: abfea01be80cad9376aee2fd681af6888f8499e40d7799a943bf94094bd40ddd}
 format:
   envelope:
     type: pri
@@ -36,7 +36,7 @@ fields:
   - {name: eventtype, const: signature}
   - {name: level, const: alert}
   - {name: vd, const: root}
-  - {name: severity, pool: ips_signatures, attr: severity, match: {cve: activity.cve}}
+  - {name: severity, pool: ips_signatures, attr: severity, match: {cve: activity.cve, service: activity.service}}
   - {name: srcip, type: ip, from: activity.src.ip}
   - {name: srccountry, from: activity.src.country, default: Reserved}
   - {name: dstip, type: ip, from: activity.dst.ip}
@@ -54,7 +54,7 @@ fields:
   - {name: policyid, type: int, pool: policies, attr: policyid}
   - {name: poluuid, pool: policies, attr: poluuid}
   - {name: policytype, const: policy}
-  - {name: attack, pool: ips_signatures, attr: name, match: {cve: activity.cve}}
+  - {name: attack, pool: ips_signatures, attr: name, match: {cve: activity.cve, service: activity.service}}
   - {name: srcport, type: int, from: activity.src.port}
   - {name: dstport, type: int, from: activity.dst.port}
   # The host a client named: the server's FQDN in a scenario, its IP otherwise.
@@ -63,15 +63,15 @@ fields:
   - {name: agent, from: activity.user_agent, optional: true}
   - {name: httpmethod, enum: [GET, POST], optional: true}
   - {name: direction, enum: [incoming, outgoing]}
-  - {name: attackid, type: int, pool: ips_signatures, attr: id, match: {cve: activity.cve}}
+  - {name: attackid, type: int, pool: ips_signatures, attr: id, match: {cve: activity.cve, service: activity.service}}
   - {name: profile, pool: policies, attr: profile}
   - {name: ref, template: "http://www.fortinet.com/ids/VID{attackid}"}
   - {name: incidentserialno, type: int, gen: int, args: {min: 100000000, max: 999999999}}
-  - {name: msg, pool: ips_signatures, attr: msg, match: {cve: activity.cve}}
-  - {name: forwardedfor, pool: ips_signatures, attr: forwardedfor, match: {cve: activity.cve}, optional: true}
-  - {name: crscore, type: int, pool: ips_signatures, attr: crscore, match: {cve: activity.cve}}
-  - {name: craction, type: int, pool: ips_signatures, attr: craction, match: {cve: activity.cve}}
-  - {name: crlevel, pool: ips_signatures, attr: severity, match: {cve: activity.cve}}
+  - {name: msg, pool: ips_signatures, attr: msg, match: {cve: activity.cve, service: activity.service}}
+  - {name: forwardedfor, pool: ips_signatures, attr: forwardedfor, match: {cve: activity.cve, service: activity.service}, optional: true}
+  - {name: crscore, type: int, pool: ips_signatures, attr: crscore, match: {cve: activity.cve, service: activity.service}}
+  - {name: craction, type: int, pool: ips_signatures, attr: craction, match: {cve: activity.cve, service: activity.service}}
+  - {name: crlevel, pool: ips_signatures, attr: severity, match: {cve: activity.cve, service: activity.service}}
 event_types:
   - {name: utm_ips_signature}
 observes:
@@ -86,10 +86,13 @@ observes:
     set:
       action: detected
 pools:
+  # service: what the signature is about. Mode 1 connections are web connections, so only the
+  # `web` entries are drawn there. A scenario picks the entry by its CVE, whatever the service.
   ips_signatures:
     - cve: CVE-2021-44228
       name: Apache.Log4j.Error.Log.Remote.Code.Execution
       id: 51006
+      service: web
       severity: critical
       msg: "applications3: Apache.Log4j.Error.Log.Remote.Code.Execution"
       crscore: 50
@@ -105,6 +108,7 @@ pools:
     - cve: CVE-2017-0144
       name: MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution
       id: 43796
+      service: smb
       severity: critical
       msg: "applications3: MS.SMB.Server.SMB1.Trans2.Secondary.Handling.Code.Execution"
       crscore: 50
@@ -114,6 +118,7 @@ pools:
     - cve: CVE-2014-6271
       name: Bash.Function.Definitions.Remote.Code.Execution
       id: 39294
+      service: web
       severity: critical
       msg: "web_server: Bash.Function.Definitions.Remote.Code.Execution"
       crscore: 50
@@ -123,6 +128,7 @@ pools:
     - cve: CVE-2017-5638
       name: Apache.Struts.2.Jakarta.Multipart.Parser.Code.Execution
       id: 43745
+      service: web
       severity: critical
       msg: "web_server: Apache.Struts.2.Jakarta.Multipart.Parser.Code.Execution"
       crscore: 50
@@ -132,6 +138,7 @@ pools:
     - cve: CVE-2021-26855
       name: MS.Exchange.Server.ProxyRequestHandler.Remote.Code.Execution
       id: 49950
+      service: web
       severity: critical  # from CVSS, not shown in the FortiGuard search list
       msg: "web_server: MS.Exchange.Server.ProxyRequestHandler.Remote.Code.Execution"
       crscore: 50
@@ -141,6 +148,7 @@ pools:
     - cve: CVE-2021-34473
       name: MS.Exchange.Server.Autodiscover.Remote.Code.Execution
       id: 50584
+      service: web
       severity: critical  # from CVSS, not shown in the FortiGuard search list
       msg: "web_server: MS.Exchange.Server.Autodiscover.Remote.Code.Execution"
       crscore: 50
@@ -150,6 +158,7 @@ pools:
     - cve: CVE-2019-19781
       name: Citrix.Application.Delivery.Controller.VPNs.Path.Traversal
       id: 48653
+      service: web
       severity: critical  # from CVSS, not shown in the FortiGuard search list
       msg: "web_server: Citrix.Application.Delivery.Controller.VPNs.Path.Traversal"
       crscore: 50
@@ -159,6 +168,7 @@ pools:
     - cve: CVE-2023-4966
       name: HTTP.Header.Overly.Long.Host.Field.Value
       id: 27845
+      service: web
       severity: high
       msg: "web_server: HTTP.Header.Overly.Long.Host.Field.Value"
       crscore: 30
@@ -168,6 +178,7 @@ pools:
     - cve: CVE-2021-41773
       name: Apache.HTTP.Server.cgi-bin.Path.Traversal
       id: 50825
+      service: web
       severity: high
       msg: "web_server: Apache.HTTP.Server.cgi-bin.Path.Traversal"
       crscore: 30
@@ -177,6 +188,7 @@ pools:
     - cve: CVE-2022-22965
       name: Spring.Framework.SerializationUtils.Insecure.Deserialization
       id: 51352
+      service: web
       severity: critical
       msg: "web_server: Spring.Framework.SerializationUtils.Insecure.Deserialization"
       crscore: 50
@@ -186,6 +198,7 @@ pools:
     - cve: CVE-2018-13379
       name: FortiOS.SSL.VPN.Web.Portal.Pathname.Information.Disclosure
       id: 48321
+      service: web
       severity: high
       msg: "web_server: FortiOS.SSL.VPN.Web.Portal.Pathname.Information.Disclosure"
       crscore: 30
@@ -195,6 +208,7 @@ pools:
     - cve: CVE-2019-11510
       name: Pulse.Secure.SSL.VPN.HTML5.Information.Disclosure
       id: 48342
+      service: web
       severity: high
       msg: "web_server: Pulse.Secure.SSL.VPN.HTML5.Information.Disclosure"
       crscore: 30
@@ -204,6 +218,7 @@ pools:
     - cve: CVE-2020-1472
       name: MS.Windows.Server.Netlogon.Privilege.Elevation
       id: 49499
+      service: smb
       severity: critical
       msg: "applications3: MS.Windows.Server.Netlogon.Privilege.Elevation"
       crscore: 50
@@ -213,6 +228,7 @@ pools:
     - cve: CVE-2022-1388
       name: F5.BIG-IP.iControl.REST.Authentication.Bypass
       id: 51543
+      service: web
       severity: critical
       msg: "web_server: F5.BIG-IP.iControl.REST.Authentication.Bypass"
       crscore: 50
@@ -222,6 +238,7 @@ pools:
     - cve: CVE-2022-26134
       name: HTTP.URI.Java.Expression.Language.Code.Injection
       id: 51648
+      service: web
       severity: critical
       msg: "web_server: HTTP.URI.Java.Expression.Language.Code.Injection"
       crscore: 50
@@ -231,6 +248,7 @@ pools:
     - cve: CVE-2023-34362
       name: Progress.MOVEit.Transfer.Unrestricted.File.Upload
       id: 53240
+      service: web
       severity: critical
       msg: "web_server: Progress.MOVEit.Transfer.Unrestricted.File.Upload"
       crscore: 50
@@ -240,6 +258,7 @@ pools:
     - cve: CVE-2017-9841
       name: PHPUnit.Eval-stdin.PHP.Remote.Code.Execution
       id: 45765
+      service: web
       severity: critical
       msg: "web_server: PHPUnit.Eval-stdin.PHP.Remote.Code.Execution"
       crscore: 50
@@ -249,6 +268,7 @@ pools:
     - cve: CVE-2018-7600
       name: Drupal.Core.Form.Rendering.Component.Remote.Code.Execution
       id: 45752
+      service: web
       severity: critical
       msg: "web_server: Drupal.Core.Form.Rendering.Component.Remote.Code.Execution"
       crscore: 50

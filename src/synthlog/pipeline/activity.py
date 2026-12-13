@@ -64,8 +64,9 @@ def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, A
 
     Only web connections (port 80 or 443) carry a URL and a user agent. With `exploit` (a
     profile that observes `net.exploit`, such as an IPS log) the port is always a web port, so
-    a web exploit signature is never logged against SSH or RDP. `dst.name` is the address a
-    client would use for the server: the IP, as no host name is known here.
+    a web exploit signature is never logged against SSH or RDP. `service` is "web" on a web port,
+    else None: a pool can match on it to leave out entries about other services. `dst.name` is the
+    address a client would use for the server: the IP, as no host name is known here.
     """
     src_ip = f"198.51.100.{rng.randint(1, 254)}"
     dst_ip = f"10.10.50.{rng.randint(1, 254)}"
@@ -80,6 +81,7 @@ def synthetic_activity(rng: random.Random, exploit: bool = False) -> dict[str, A
         "src.port": src_port,
         "dst.port": port,
         "proto": "tcp",
+        "service": "web" if web else None,
         "url": url if web else None,
         "user_agent": agent if web else None,
         "outcome": None,
