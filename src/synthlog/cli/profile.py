@@ -252,7 +252,7 @@ def scaffold(
     force: bool = typer.Option(False, "--force", help="Overwrite an existing draft."),
     as_json: bool = _JSON,
 ) -> None:
-    """Write a draft profile from samples: KV, CSV, JSON, CEF, LEEF or Winlogbeat."""
+    """Write a draft profile from samples: KV, CSV, JSON, CEF, LEEF, Winlogbeat or free text."""
     ws = (ctx.obj or {}).get("workspace")
     run_service(
         lambda: service.scaffold(

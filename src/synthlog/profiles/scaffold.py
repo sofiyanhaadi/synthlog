@@ -1,4 +1,6 @@
-"""Draft profile from KV, CSV, JSON, CEF or LEEF sample lines: deterministic, no LLM, no network.
+"""Draft profile from sample lines: deterministic, no LLM, no network.
+
+Reads KV, CSV, JSON, CEF, LEEF, Winlogbeat JSON and free text.
 
 The draft gets the envelope, the merged field order, types, quoting and a placeholder value
 source per field. CSV drafts get one field per column (`colNN`, or the PAN-OS header names for
@@ -9,7 +11,8 @@ element merged from all the elements seen. A Winlogbeat JSON document (`{"events
 gives an `xml` draft: the System section as `System.*` fields and the EventData of each event
 ID as `e<ID>.<Name>` fields with one event type per ID; the order of the items comes from
 `event.original` when the events have it. CEF and LEEF drafts get the header slots, one field
-per key, and one event type per event ID with its own name, severity and keys.
+per key, and one event type per event ID with its own name, severity and keys. Free-text drafts
+get one event type and message template per kind of message (see `textmine`).
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from pydantic import ValidationError
 
 from synthlog.errors import InputError, ValidationFailed
 from synthlog.models.validation import SampleUse
+from synthlog.profiles import textmine
 from synthlog.profiles.schema import (
     CEF_SEVERITY_WORDS,
     CefBody,
@@ -288,6 +292,17 @@ def build_draft(
             today=today,
             version_ref=version_ref,
         )
+    if _looks_tagged(samples):
+        return _build_text_draft(
+            samples,
+            profile_id,
+            select=select,
+            vendor=vendor,
+            product=product,
+            log_type=log_type,
+            today=today,
+            version_ref=version_ref,
+        )
     bracket = _looks_bracket(samples)
     if not bracket and not _looks_json(samples) and _looks_csv(samples):
         return _build_csv_draft(
@@ -348,6 +363,17 @@ def build_draft(
                 item.values.append(pair.value)
                 item.quoted.append(pair.quoted)
         uses.append(SampleUse(ref=sample.ref, lines=total, selected=chosen, unparsed=bad))
+    if not line_keys and sum(u.lines for u in uses) == sum(u.unparsed for u in uses) > 0:
+        return _build_text_draft(
+            samples,
+            profile_id,
+            select=select,
+            vendor=vendor,
+            product=product,
+            log_type=log_type,
+            today=today,
+            version_ref=version_ref,
+        )
     if not line_keys:
         wanted = ", ".join(f"{k}={v}" for k, v in select.items())
         raise InputError(
@@ -1310,3 +1336,206 @@ def _pipe_event_types(
             item["exclude"] = absent
         out.append(item)
     return out
+
+
+# --- free text --------------------------------------------------------------------------------
+
+
+def _looks_tagged(samples: list[SampleText]) -> bool:
+    """Cisco style: most lines carry a `%NAME-severity-ID` tag."""
+    lines = [line for sample in samples for line in _lines(sample)]
+    return sum(textmine.TAG.search(line) is not None for line in lines) * 2 > len(lines)
+
+
+def _braces(text: str) -> str:
+    return text.replace("{", "{{").replace("}", "}}")
+
+
+def _template(slots: list[textmine.Slot], prefix: str = "") -> str:
+    return "".join(_braces(s.text) if s.name is None else f"{{{prefix}{s.name}}}" for s in slots)
+
+
+def _text_source(slot: textmine.Slot, name: str, warnings: list[str]) -> dict[str, Any]:
+    """Type and value source of one field of a template."""
+    values = list(slot.values)
+    if slot.kind == "time":
+        for pattern, fmt in textmine.TIMES:
+            if pattern.fullmatch(values[0]):
+                return {"type": "str", "gen": "time.local", "fmt": fmt}
+    kind = _field_type(values)
+    return {"type": kind, **_source(name, kind, values, warnings)}
+
+
+def _message_name(message: textmine.Message, used: set[str]) -> str:
+    """An event type name: the message ID, or the first fixed words of the message."""
+    if message.message_id is not None:
+        base = _slug(message.message_id)
+    else:
+        fixed = " ".join(s.text for s in message.slots if s.name is None)
+        base = _slug(" ".join(re.findall(r"[A-Za-z]\w*", fixed)[:4]))
+    if not base or not base[0].isalpha():
+        base = f"m{base}" if base else "message"
+    name, n = base, 2
+    while name in used:
+        name, n = f"{base}_{n}", n + 1
+    used.add(name)
+    return name
+
+
+def _build_text_draft(
+    samples: list[SampleText],
+    profile_id: str,
+    *,
+    select: dict[str, str],
+    vendor: str | None,
+    product: str | None,
+    log_type: str | None,
+    today: date | None,
+    version_ref: str | None,
+) -> Draft:
+    """Free text: one event type per message template found in the lines."""
+    parts = profile_id.split(".")
+    lines = [(n, line) for n, sample in enumerate(samples) for line in _lines(sample)]
+    splits = [envelope.split(line) for _, line in lines]
+    warnings: list[str] = []
+    env_kind = Counter(s.type for s in splits).most_common(1)[0][0] if splits else "none"
+    framed = [i for i, s in enumerate(splits) if s.type == env_kind]
+    chosen_by = {k: to_text(v) for k, v in select.items()}
+    try:
+        mined = textmine.mine([splits[i].body for i in framed], chosen_by)
+    except KeyError as exc:
+        raise InputError(
+            f"cannot select free-text lines by {exc}; only a field of the start every line "
+            "shares works (message_id, level, hostname)"
+        ) from None
+    if mined is None:
+        raise InputError("no parsable lines in the samples")
+    if not mined.messages:
+        wanted = ", ".join(f"{k}={v}" for k, v in select.items())
+        raise InputError(f"no sample line matches --select ({wanted})")
+    read = [framed[i] for i in mined.used]  # index into `lines` per prefix value
+    if len(read) < len(lines):
+        warnings.append(
+            f"{len(lines) - len(read)} line(s) start differently (another syslog header, time "
+            "or tag layout) and are not in the draft"
+        )
+    header = {s.name: s for s in mined.prefix if s.name is not None}
+    place = {line: at for at, line in enumerate(mined.used)}  # line -> position in prefix values
+    total = Counter(n for n, _ in lines)
+    parsed = Counter(lines[i][0] for i in read)
+    kept = Counter(lines[framed[i]][0] for i in mined.kept)
+    uses = [
+        SampleUse(ref=s.ref, lines=total[n], selected=kept[n], unparsed=total[n] - parsed[n])
+        for n, s in enumerate(samples)
+    ]
+    messages = mined.messages
+    if len(messages) > MAX_ENUM:
+        warnings.append(
+            f"the samples have {len(messages)} different messages; the draft has the {MAX_ENUM} "
+            "most common ones"
+            + (", use --select message_id=ID for another" if "message_id" in header else "")
+        )
+        common = sorted(messages, key=lambda m: -len(m.lines))[:MAX_ENUM]
+        messages = [m for m in messages if any(m is c for c in common)]
+
+    pris = [
+        int(m[1]) for i in read if (m := _PRI.match(lines[i][1])) is not None and int(m[1]) <= 191
+    ]
+    if env_kind == "rfc5424":
+        syslog = [h for i in read if (h := envelope.rfc5424_header(lines[i][1])) is not None]
+        env = _rfc5424_envelope(pris, syslog)
+    else:
+        env = _envelope(pris, env_kind)[1]
+    if (
+        pris
+        and len(pris) == len(mined.levels)
+        and all(p % 8 == int(v) for p, v in zip(pris, mined.levels, strict=True))
+    ):
+        env["severity"] = {"from": "event.level"}
+    if env_kind == "rfc3164":  # `Nov 30 07:00:00 fw1: message`: the colon is part of the header
+        hosts = [lines[i][1].removesuffix(splits[i].body).split()[-1] for i in read]
+        if all(h.endswith(":") for h in hosts):
+            env["hostname"] = {"const": Counter(hosts).most_common(1)[0][0]}
+
+    fields: list[dict[str, Any]] = []
+    for name, slot in header.items():
+        if name == "hostname":
+            fields.append({"name": name, "type": "str", "from": "device.hostname"})
+            continue
+        chosen = [slot.values[place[i]] for i in mined.kept]
+        spec: dict[str, Any] = {"name": name}
+        if name in ("message_id", "facility"):  # an ID is text, also when it is all digits
+            ids = list(dict.fromkeys(chosen))[:MAX_ENUM]
+            spec |= {"type": "str", **({"const": ids[0]} if len(ids) == 1 else {"enum": ids})}
+        else:
+            part = textmine.Slot(name=name, kind=slot.kind, values=tuple(chosen))
+            spec |= _text_source(part, name, warnings)
+        fields.append(spec)
+    templates: dict[str, str] = {}
+    event_types: list[dict[str, Any]] = []
+    used: set[str] = set()
+    distinct: list[str] = []
+    for message in messages:
+        name = _message_name(message, used)
+        templates[name] = _template(message.slots, f"{name}.")
+        own = [s for s in message.slots if s.name is not None]
+        for slot in own:
+            spec = {"name": f"{name}.{slot.name}"}
+            spec |= _text_source(slot, spec["name"], warnings)
+            fields.append(spec)
+            if len(slot.values) > 1 and len(set(slot.values)) == len(slot.values):
+                distinct.append(spec["name"])
+        item: dict[str, Any] = {"name": name, "weight": len(message.lines)}
+        changed: dict[str, Any] = {}
+        for key in ("level", "message_id"):
+            if key in header:
+                found = list(dict.fromkeys(header[key].values[place[i]] for i in message.lines))
+                typed = [int(v) if key == "level" else v for v in found]
+                changed[key] = typed[0] if len(typed) == 1 else {"enum": typed}
+        if changed:
+            item["set"] = changed
+        if len(messages) > 1:
+            item["include"] = [*header, *([f"{name}.*"] if own else [])]
+        event_types.append(item)
+    if not fields:
+        raise InputError("the sample lines are all the same text; there is nothing to vary")
+
+    day = today or date.today()
+    out = [
+        f"id: {profile_id}",
+        f"vendor: {_flow(vendor or _title(parts[0]))}",
+        f"product: {_flow(product or _title(parts[1]))}",
+        f"log_type: {_flow(log_type or parts[2])}",
+        *([f"version_ref: {_flow(version_ref)}"] if version_ref else []),
+        "revision: 1",
+        "status: draft",
+        "provenance:",
+        "  samples:",
+        *(f"    - {_flow(s.ref)}" for s in samples),
+    ]
+    if select:
+        out.append(f"  select: {_flow(select)}")
+    out += [
+        f"  authored_by: {_flow({'agent': 'synthlog-scaffold', 'date': day})}",
+        "format:",
+        f"  envelope: {_flow(env)}",
+        "  body:",
+        "    type: text",
+        *([f"    prefix: {_flow(_template(mined.prefix))}"] if mined.prefix else []),
+        "    templates:",
+        *(f"      {name}: {_flow(text)}" for name, text in templates.items()),
+        "fields:",
+        *(f"  - {_flow(f)}" for f in fields),
+        "event_types:",
+        *(f"  - {_flow(e)}" for e in event_types),
+    ]
+    text = "\n".join(out) + "\n"
+    _check_loads(text)
+    return Draft(
+        text=text,
+        samples=uses,
+        fields=len(fields),
+        envelope=env_kind,
+        distinct_fields=distinct,
+        warnings=warnings,
+    )

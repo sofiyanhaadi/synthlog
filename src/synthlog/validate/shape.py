@@ -182,7 +182,7 @@ class _Model:
 
 
 class _Scoped:
-    """Issues of one event ID: the key and the message say which."""
+    """Issues of one event ID or event type: the key and the message say which."""
 
     def __init__(self, issues: _Issues, scope: str) -> None:
         self._issues, self._scope = issues, scope
@@ -239,6 +239,38 @@ def _check_xml_line(
         )
         return
     _check_line(rendered, model, optional, _Scoped(issues, found_id))
+
+
+class _TextModels:
+    """Free-text reference lines grouped by the event type whose template reads them."""
+
+    def __init__(self, lines: list[ParsedLine]) -> None:
+        groups: dict[str, list[ParsedLine]] = defaultdict(list)
+        for line in lines:
+            groups[line.event_type or ""].append(line)
+        self.by_type = {name: _Model(group) for name, group in sorted(groups.items())}
+        self.lines = {name: len(group) for name, group in sorted(groups.items())}
+
+    def describe(self) -> str:
+        return ", ".join(f"{n} ({count} line(s))" for n, count in self.lines.items())
+
+
+def _check_text_line(
+    rendered: ParsedLine, models: _TextModels, optional: set[str], issues: _Issues
+) -> None:
+    name = rendered.event_type or ""
+    model = models.by_type.get(name)
+    if model is None:
+        issues.add(
+            "event_type",
+            name,
+            f"no sample line has the message of event type '{name}' (its template, with the "
+            f"constants it sets); samples have {models.describe()}",
+            rendered=name,
+            sample=models.describe(),
+        )
+        return
+    _check_line(rendered, model, optional, _Scoped(issues, name))
 
 
 def _check_envelope(envelope: str, expected: set[str], issues: _Sink) -> None:
@@ -417,9 +449,10 @@ def check_shape(
     windows = body.type == "xml" or (body.type == "json" and body.style == "wazuh_eventchannel")
     csv_models = _CsvModels(reference.lines) if body.type == "csv" else None
     xml_models = _XmlModels(reference.lines) if windows else None
+    text_models = _TextModels(reference.lines) if body.type == "text" else None
     model = (
         None
-        if csv_models or xml_models
+        if csv_models or xml_models or text_models
         else _Model(reference.lines, nested_order=body.type != "json")
     )
     optional = {f.name for f in profile.fields if f.optional}
@@ -447,6 +480,8 @@ def check_shape(
         elif xml_models is not None:
             _check_xml_line(rendered, xml_models, optional, issues)
             _check_utc(rendered, issues)
+        elif text_models is not None:
+            _check_text_line(rendered, text_models, optional, issues)
         else:
             assert model is not None
             _check_line(rendered, model, optional, issues)

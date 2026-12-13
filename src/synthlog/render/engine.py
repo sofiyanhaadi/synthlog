@@ -32,6 +32,7 @@ from synthlog.render.formats.csv import CsvItem, format_csv
 from synthlog.render.formats.json import JsonItem, format_json
 from synthlog.render.formats.kv import compile_kv, to_text
 from synthlog.render.formats.leef import compile_leef
+from synthlog.render.formats.text import compile_text
 from synthlog.render.formats.wazuh_eventchannel import format_wazuh_eventchannel
 from synthlog.render.formats.xml import XmlItem, format_xml
 from synthlog.render.generators import GenState, compile_generator, generate, tz_from_offset
@@ -180,7 +181,7 @@ class Engine:
         self.profile = profile
         self.rng = rng
         self.format = self._select_format(profile, representation)
-        if self.format.body.type not in ("kv", "csv", "json", "xml", "cef", "leef"):
+        if self.format.body.type not in ("kv", "csv", "json", "xml", "cef", "leef", "text"):
             raise InputError(f"body type '{self.format.body.type}' is not supported yet")
         self.run = run or {}
         self.env = env if env is not None else {"org.timezone": "UTC"}
@@ -231,12 +232,15 @@ class Engine:
         self._kv = [self._compile_line(plan) for plan in self._plans]
 
     def _compile_line(self, plan: _Plan) -> Callable[[dict[str, Any], set[str]], str]:
-        """The body formatter of one plan for the line-built bodies (kv, cef, leef)."""
+        """The body formatter of one plan for the line-built bodies
+        (kv, cef, leef, text)."""
         body = self.format.body
         if body.type == "cef":
             return compile_cef(body, [f.name for f in plan.output])
         if body.type == "leef":
             return compile_leef(body, [f.name for f in plan.output])
+        if body.type == "text":
+            return compile_text(body, plan.event.name)
         if body.type == "kv":
             return compile_kv(body, [(f.name, f.type, f.quote) for f in plan.output])
         return lambda values, omitted: ""  # csv, json and xml are built in `render`
@@ -581,7 +585,7 @@ class Engine:
             ]
             text = format_xml(body, cells)
         else:
-            assert body.type in ("kv", "cef", "leef")
+            assert body.type in ("kv", "cef", "leef", "text")
             text = self._kv[index](values, omitted)
         env = self.format.envelope
         if self._env_type == "pri":

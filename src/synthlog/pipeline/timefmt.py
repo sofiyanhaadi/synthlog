@@ -1,6 +1,6 @@
 """Read and write time values in the text format a profile's time generator produces.
 
-`TimeFmt` understands the strftime patterns profiles use (`%Y %m %d %H %M %S %f %L %z`, plus
+`TimeFmt` understands the strftime patterns profiles use (`%Y %m %b %d %H %M %S %f %L %z`, plus
 `%%` and literal text). It parses a value into a `Parsed` and writes a `Parsed` back with a
 new wall time in exactly the same textual shape: same pattern, same number of fractional
 digits, same zone text. Digits past a microsecond (Windows writes seven) are kept as they were.
@@ -19,12 +19,14 @@ from synthlog.profiles.schema import FieldSpec
 
 _DEFAULT_FMT = "%Y-%m-%dT%H:%M:%S"
 _ISO_FMT = f"{_DEFAULT_FMT}.%L"
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 # directive -> (regex, group name)
 _NUMBERS = {
     "Y": r"(?P<Y>\d{4})",
     "m": r"(?P<m>\d{2})",
-    "d": r"(?P<d>\d{2})",
+    "b": rf"(?P<b>{'|'.join(_MONTHS)})",
+    "d": r"(?P<d>[ \d]\d)",
     "H": r"(?P<H>\d{2})",
     "M": r"(?P<M>\d{2})",
     "S": r"(?P<S>\d{2})",
@@ -49,6 +51,7 @@ class Parsed:
     zone_text: str = ""
     fraction_digits: int = 0  # digits of `%f` as read
     spare: str = ""  # fraction digits beyond the microsecond, as read
+    space_day: bool = False  # a one-digit day was padded with a space (`Aug  6`)
 
     def with_wall(self, wall: datetime) -> Parsed:
         return replace(self, wall=wall)
@@ -98,8 +101,10 @@ class TimeFmt:
                 raise UnsupportedFormat(f"unsupported directive '%{letter}' in '{fmt}'")
         flush()
         letters = {value for kind, value in self._tokens if kind == "dir"}
-        self.has_date = {"Y", "m", "d"} <= letters
+        self.has_date = {"Y", "d"} <= letters and bool({"m", "b"} & letters)
         self.has_time = "H" in letters
+        if "b" in letters and not self.has_date:
+            raise UnsupportedFormat(f"'{fmt}' has a month but not a full date")
         if not (self.has_date or self.has_time):
             raise UnsupportedFormat(f"'{fmt}' has neither a date nor a time")
         pattern = "".join(
@@ -116,7 +121,7 @@ class TimeFmt:
         try:
             wall = datetime(
                 int(got.get("Y") or 2000),
-                int(got.get("m") or 1),
+                _MONTHS.index(got["b"]) + 1 if got.get("b") else int(got.get("m") or 1),
                 int(got.get("d") or 1),
                 int(got.get("H") or 0),
                 int(got.get("M") or 0),
@@ -133,7 +138,8 @@ class TimeFmt:
             wall += timedelta(milliseconds=int(got["L"]))
         zone = got.get("z") or ""
         offset = zone_offset(zone) if zone else None
-        return Parsed(wall, offset, zone, len(digits), spare)
+        space_day = (got.get("d") or "").startswith(" ")
+        return Parsed(wall, offset, zone, len(digits), spare, space_day)
 
     def render(self, parsed: Parsed, wall: datetime) -> str:
         """The text of `wall`, shaped like the value `parsed` was read from."""
@@ -153,6 +159,10 @@ class TimeFmt:
                 out.append(f"{wall.microsecond:06d}{parsed.spare or '0'}")
             elif value == "z":
                 out.append(parsed.zone_text)
+            elif value == "d" and parsed.space_day:
+                out.append(f"{wall.day:2d}")
+            elif value == "b":
+                out.append(_MONTHS[wall.month - 1])
             else:
                 out.append(f"{getattr(wall, _ATTRS[value]):02d}")
         return "".join(out)

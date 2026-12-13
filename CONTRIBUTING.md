@@ -60,7 +60,7 @@ output is named after the id: `tests/golden/<id>.seed7.log`.
 |---|---|---|
 | `id`, `vendor`, `product`, `log_type` | yes | Identity; `id` matches the file path |
 | `provenance` | yes | `samples` as `source@version:path` references, never local paths; optional `select` to keep one kind of sample line |
-| `format` | yes | Envelope (none, PRI, RFC 3164, RFC 5424) and body: `kv`, `csv`, `json`, `xml`, `cef` or `leef` |
+| `format` | yes | Envelope (none, PRI, RFC 3164, RFC 5424) and body: `kv`, `csv`, `json`, `xml`, `cef`, `leef` or `text` |
 | `fields` | yes | Every output field in order, and how it gets its value |
 | `version_ref` | recommended | Product version the format matches |
 | `revision`, `status` | recommended | Start at revision 1, `status: draft` |
@@ -70,8 +70,16 @@ output is named after the id: `tests/golden/<id>.seed7.log`.
 | `observes` | for scenarios | Which scenario activities this log type records |
 | `validation` | optional | What a SIEM is expected to decode, for `profile validate --wazuh` |
 
-Free-text formats whose wording changes per message id (Cisco ASA style) cannot be modeled yet.
-Open an issue instead.
+A `text` body is for free-text messages whose wording changes per message ID, such as Cisco ASA.
+Each event type has its own template, and `{field}` is where a field's value goes:
+
+```yaml
+body:
+  type: text
+  prefix: "{time} {hostname} : %ASA-{level}-{message_id}: "
+  templates:
+    deny: 'Deny {proto} src {src_if}:{src_ip}/{src_port} dst {dst_if}:{dst_ip}/{dst_port}'
+```
 
 ### Building one from samples
 
@@ -82,9 +90,9 @@ synthlog profile scaffold SAMPLE [SAMPLE ...] --id vendor.product.log_type
 Each `SAMPLE` is a reference such as `elastic-integrations@7500e656:packages/...` (downloaded by
 `samples fetch`) or `synthlog:samples/...`. The scaffold writes a draft with the envelope, body
 format, field order, value types, timestamp formats and the values it saw. It reads KV, CSV, JSON,
-CEF, LEEF and Winlogbeat samples; CEF, LEEF and Windows samples also give one event type per event
-ID. You complete event types, the mapping of fields to scenario activity attributes, pools, edge
-cases and `observes`.
+CEF, LEEF, Winlogbeat and free-text samples; CEF, LEEF and Windows samples also give one event type
+per event ID, and free text one per kind of message. You complete event types, the mapping of
+fields to scenario activity attributes, pools, edge cases and `observes`.
 `synthlog skill show profiles` is a longer guide.
 
 ### Sample data

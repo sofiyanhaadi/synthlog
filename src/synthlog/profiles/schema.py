@@ -22,7 +22,14 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    field_validator,
+    model_validator,
+)
 
 Scalar = str | int | float | bool
 
@@ -452,8 +459,79 @@ class LeefBody(_Strict):
         return f"x{ord(char):02X}"
 
 
+_TEXT_PART_RE = re.compile(r"\{\{|\}\}|\{([^{}\s]+)\}|[{}]")
+
+
+def text_parts(template: str) -> list[tuple[str, str]]:
+    """A text template as ("text", literal) and ("field", name) parts, in order.
+
+    `{{` and `}}` are literal braces; a brace on its own raises ValueError.
+    """
+    parts: list[tuple[str, str]] = []
+
+    def literal(text: str) -> None:
+        if parts and parts[-1][0] == "text":
+            text = parts.pop()[1] + text
+        if text:
+            parts.append(("text", text))
+
+    position = 0
+    for match in _TEXT_PART_RE.finditer(template):
+        literal(template[position : match.start()])
+        position = match.end()
+        if match[1] is not None:
+            parts.append(("field", match[1]))
+        elif len(match[0]) == 2:
+            literal(match[0][0])
+        else:
+            raise ValueError(
+                f"unmatched '{match[0]}' at position {match.start()} of '{template}'; "
+                "write '{field}', or '{{' and '}}' for literal braces"
+            )
+    literal(template[position:])
+    return parts
+
+
+class TextBody(_Strict):
+    """Free text: a message whose wording depends on the event type (Cisco ASA, many daemons).
+
+    Each event type has its own template, text with `{field}` where a field's value goes; a
+    literal brace is written twice. `prefix` is the part every message starts with. Text has no
+    quoting or escaping: a line break inside a value is written as a space.
+
+    The same templates read a line back. A field of type `int`, `float` or `ip` and a generated
+    time only match text of that form, any other field matches the shortest text that fits; a
+    field an event type sets to a constant (its message ID, say) must have that value. Of
+    several templates that fit a line, the one with the most fixed text wins.
+    """
+
+    type: Literal["text"]
+    prefix: str = Field("", description="Start of every message, e.g. `{time} {host} : `.")
+    templates: dict[str, str] = Field(
+        min_length=1, description="Event type name to its message, e.g. `Deny {proto} src {src}`."
+    )
+    # what the profile says about the fields, filled in by `Profile`; the parser reads it
+    _types: dict[str, str] = PrivateAttr(default_factory=dict)
+    _times: dict[str, str] = PrivateAttr(default_factory=dict)  # strftime pattern of time fields
+    _fixed: dict[str, dict[str, str]] = PrivateAttr(default_factory=dict)
+    _matchers: Any = PrivateAttr(default=None)
+
+    @model_validator(mode="after")
+    def _templates_ok(self) -> TextBody:
+        for text in (self.prefix, *self.templates.values()):
+            text_parts(text)
+            if "\n" in text or "\r" in text:
+                raise ValueError("a template is one line: no line breaks")
+        return self
+
+    def parts(self, event_type: str) -> list[tuple[str, str]]:
+        """The whole message of one event type, prefix included."""
+        return text_parts(self.prefix + self.templates[event_type])
+
+
 Body = Annotated[
-    KvBody | CsvBody | JsonBody | XmlBody | CefBody | LeefBody, Field(discriminator="type")
+    KvBody | CsvBody | JsonBody | XmlBody | CefBody | LeefBody | TextBody,
+    Field(discriminator="type"),
 ]
 
 
@@ -682,6 +760,15 @@ class Provenance(_Strict):
         return value
 
 
+def _time_pattern(spec: ValueSpec) -> str | None:
+    """The strftime pattern of a field that writes a text time, else None."""
+    if spec.gen in ("time.local", "time.utc"):
+        return spec.fmt or "%Y-%m-%dT%H:%M:%S"
+    return {"time.iso": "%Y-%m-%dT%H:%M:%S.%LZ", "time.iso_local": "%Y-%m-%dT%H:%M:%S.%L%z"}.get(
+        spec.gen or ""
+    )
+
+
 class Profile(_Strict):
     """A vendor log type, e.g. fortinet.fortigate.utm_ips."""
 
@@ -714,6 +801,29 @@ class Profile(_Strict):
         if not PROFILE_ID_RE.match(value):
             raise ValueError("id must be vendor.product.log_type (lowercase, digits, underscores)")
         return value
+
+    @model_validator(mode="after")
+    def _describe_text(self) -> Profile:
+        """Tell each text body the field types and the values its event types fix."""
+        fixed = {
+            e.name: {
+                name: str(spec.const)
+                for name, spec in e.set.items()
+                if isinstance(spec.const, str | int)
+                and not isinstance(spec.const, bool)
+                and spec.map is None
+            }
+            for e in self.event_types
+        }
+        for fmt in (self.format, *self.representations):
+            if isinstance(fmt.body, TextBody):
+                fmt.body._types = {f.name: f.type for f in self.fields}
+                fmt.body._times = {
+                    f.name: pattern for f in self.fields if (pattern := _time_pattern(f))
+                }
+                fmt.body._fixed = fixed
+                fmt.body._matchers = None
+        return self
 
     @property
     def family(self) -> str:
@@ -850,6 +960,41 @@ def _check_event_body(
     return issues
 
 
+def _check_text_body(
+    fmt: Format, base: str, profile: Profile, field_set: set[str]
+) -> list[ReferenceIssue]:
+    """Text: one template per event type, and every field in it is one the event type fills."""
+    body = fmt.body
+    if not isinstance(body, TextBody):
+        return []
+    issues: list[ReferenceIssue] = []
+    events = {e.name: e for e in profile.event_types}
+    for name in events.keys() - body.templates.keys():
+        issues.append(
+            ReferenceIssue(
+                path=f"{base}.body.templates", message=f"event type '{name}' has no template"
+            )
+        )
+    for name in body.templates:
+        path = f"{base}.body.templates.{name}"
+        event = events.get(name)
+        if event is None:
+            issues.append(ReferenceIssue(path=path, message="unknown event type"))
+            continue
+        for ref in dict.fromkeys(text for kind, text in body.parts(name) if kind == "field"):
+            if ref not in field_set:
+                issues.append(ReferenceIssue(path=path, message=f"unknown field '{{{ref}}}'"))
+            elif (
+                event.include is not None and not any(field_matches(p, ref) for p in event.include)
+            ) or any(field_matches(p, ref) for p in event.exclude):
+                issues.append(
+                    ReferenceIssue(
+                        path=path, message=f"field '{ref}' is left out by the event type"
+                    )
+                )
+    return sorted(issues, key=lambda i: (i.path, i.message))
+
+
 def check_references(profile: Profile) -> list[ReferenceIssue]:
     """Checks that span several parts of a profile; empty list means consistent."""
     issues: list[ReferenceIssue] = []
@@ -882,6 +1027,7 @@ def check_references(profile: Profile) -> list[ReferenceIssue]:
     for r, fmt in enumerate([profile.format, *profile.representations]):
         base = "format" if r == 0 else f"representations[{r - 1}]"
         issues += _check_event_body(fmt, base, profile, field_set)
+        issues += _check_text_body(fmt, base, profile, field_set)
 
     event_names = [e.name for e in profile.event_types]
     for i, event in enumerate(profile.event_types):

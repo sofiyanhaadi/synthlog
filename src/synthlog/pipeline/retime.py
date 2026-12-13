@@ -41,6 +41,7 @@ from synthlog.profiles.schema import (
     KvBody,
     LeefBody,
     Profile,
+    TextBody,
     ValueSpec,
     XmlBody,
 )
@@ -52,6 +53,7 @@ from synthlog.validate.parsers.csv import parse_csv
 from synthlog.validate.parsers.json import scan_json
 from synthlog.validate.parsers.kv import parse_kv
 from synthlog.validate.parsers.leef import parse_leef
+from synthlog.validate.parsers.text import parse_text
 from synthlog.validate.references import LineError, parse_line
 
 Span = tuple[int, int]
@@ -188,12 +190,14 @@ class _Locator:
 
     def locate(self, text: str) -> Located:
         body = self.body
-        if isinstance(body, KvBody | CefBody | LeefBody):
+        if isinstance(body, KvBody | CefBody | LeefBody | TextBody):
             spans: list[Span] = []
             if isinstance(body, KvBody):
                 pairs = parse_kv(text, body, spans)
             elif isinstance(body, CefBody):
                 pairs = parse_cef(text, body, spans)
+            elif isinstance(body, TextBody):
+                pairs = parse_text(text, body, spans)[1]
             else:
                 pairs = parse_leef(text, body, spans)
             found: dict[str, list[Span]] = {}
@@ -302,7 +306,7 @@ class Retimer:
     def __init__(self, profile: Profile, representation: str | None = None) -> None:
         self.profile = profile
         self.format = _format_of(profile, representation)
-        if self.format.body.type not in ("kv", "csv", "json", "xml", "cef", "leef"):
+        if self.format.body.type not in ("kv", "csv", "json", "xml", "cef", "leef", "text"):
             raise InputError(f"body type '{self.format.body.type}' is not supported by replay")
         eventchannel = isinstance(self.format.body, JsonBody) and (
             self.format.body.style == "wazuh_eventchannel"

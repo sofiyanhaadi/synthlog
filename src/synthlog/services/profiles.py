@@ -195,7 +195,7 @@ def scaffold(
     force: bool = False,
     workspace: str | None = None,
 ) -> ScaffoldResult:
-    """Write a draft profile built from KV, CSV, JSON, CEF, LEEF or Winlogbeat samples."""
+    """Write a draft profile from KV, CSV, JSON, CEF, LEEF, Winlogbeat or free-text samples."""
     if not inputs:
         raise InputError("give at least one sample ref or file")
     if not PROFILE_ID_RE.match(profile_id):
