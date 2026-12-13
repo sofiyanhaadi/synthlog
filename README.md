@@ -77,7 +77,7 @@ To install a release, name its tag. Releases are listed on the
 [Releases page](https://github.com/sofiyanhaadi/synthlog/releases):
 
 ```
-pipx install git+https://github.com/sofiyanhaadi/synthlog@v0.1.0
+pipx install git+https://github.com/sofiyanhaadi/synthlog@v0.2.0
 ```
 
 To keep one exact build of `main`, for example across a team, install a commit:
