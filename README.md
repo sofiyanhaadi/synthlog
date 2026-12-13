@@ -1,5 +1,11 @@
 # synthlog
 
+[![CI](https://github.com/sofiyanhaadi/synthlog/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sofiyanhaadi/synthlog/actions/workflows/ci.yml)
+[![Clean clone](https://github.com/sofiyanhaadi/synthlog/actions/workflows/clean-clone.yml/badge.svg?branch=main)](https://github.com/sofiyanhaadi/synthlog/actions/workflows/clean-clone.yml)
+[![Release](https://img.shields.io/github/v/release/sofiyanhaadi/synthlog)](https://github.com/sofiyanhaadi/synthlog/releases)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](#install)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/sofiyanhaadi/synthlog/blob/main/LICENSE)
+
 Synthetic vendor security logs for SIEM testing: YAML in, vendor-format log lines out.
 
 synthlog generates security logs in the format of real products (FortiGate, PAN-OS, Check Point,
