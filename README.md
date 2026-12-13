@@ -138,10 +138,11 @@ synthlog fire fortinet.fortigate.utm_ips -n 100 --out @wazuh-lab    # named targ
 ```
 
 `--out` forms: `-`, `file:<dir>`, `syslog://host:port?proto=udp|tcp` (TCP also takes
-`&framing=lf|octet`), `http(s)://host:port/path` (NDJSON; `&batch=N`, `&token_env=NAME`), and
-`@name` for a target defined in the workspace's `synthlog.yaml`. Tokens are read from the
-environment variable you name, never from a file. Relative `file:` paths are relative to the
-active workspace.
+`&framing=lf|octet`), `http(s)://host:port/path` (NDJSON; `&batch=N`, `&token_env=NAME`),
+`wazuh-agent://host:port` (as a registered Wazuh agent, see
+[Send as a Wazuh agent](#send-as-a-wazuh-agent)), and `@name` for a target defined in the
+workspace's `synthlog.yaml`. Tokens are read from the environment variable you name, never from
+a file. Relative `file:` paths are relative to the active workspace.
 
 Fire a weighted mix from a stream file. The example workspace has a stream with six profiles
 from FortiGate, PAN-OS and Check Point:
@@ -191,6 +192,32 @@ A run folder is `<workspace>/runs/<run id>/` and contains:
 | `scenario.resolved.yaml` | The scenario and environment after defaults were applied |
 | `run.json` | Counts per device, target, seed, profile versions and hashes, warnings, lateness (realtime) |
 | `logs/<device>.log` | The lines, when the target is `file:` |
+
+### Send as a Wazuh agent
+
+Wazuh applies its Windows rules only to events that arrive from an agent. synthlog can send as
+one over the network; nothing is installed or changed on the manager except one agent record.
+Windows Security and Sysmon events were tested this way against Wazuh 4.9.0
+([rules that fired](docs/compatibility.md#the-agent-path)).
+
+Register an agent once. Its key goes to a new file that you name; synthlog never prints it:
+
+```
+synthlog wazuh-agent enroll wazuh.example.com --name synthlog-lab --key-file ~/synthlog-lab.key --ca-cert manager.pem
+```
+
+`--ca-cert` takes the manager's enrollment certificate. `--insecure` skips the check (lab only),
+and `--password-env NAME` names the variable with the enrollment password if there is one. Then
+send as that agent:
+
+```
+synthlog fire microsoft.windows.security -n 20 --out "wazuh-agent://wazuh.example.com:1514?key_file=~/synthlog-lab.key"
+```
+
+Without `key_file`, the key is read from the environment variable `WAZUH_AGENT_KEY` (or the one
+named by `?key_env=NAME`). All devices of a run share the one agent. Do not use the key of a
+real agent: the manager accepts one sender per key. More in
+[docs/compatibility.md](docs/compatibility.md#the-agent-path).
 
 ## Workspaces
 
@@ -246,7 +273,7 @@ Library profiles that are approved (`synthlog profile list --json`):
 | Check Point Firewall | ips | `checkpoint.firewall.ips` | default | Log Exporter format |
 | Fortinet FortiGate | traffic | `fortinet.fortigate.traffic` | default | |
 | Fortinet FortiGate | utm/ips | `fortinet.fortigate.utm_ips` | default | IPS signatures per CVE, see the skill's `ips-signatures` guide |
-| Microsoft Windows | Security (4624, 4625, 4648, 4672, 4720) | `microsoft.windows.security` | `xml`, `wazuh_eventchannel` | Sent over syslog, these do not reach Wazuh's Windows rules ([why](docs/compatibility.md#windows-events)) |
+| Microsoft Windows | Security (4624, 4625, 4648, 4672, 4720) | `microsoft.windows.security` | `xml`, `wazuh_eventchannel` | Over syslog these do not reach Wazuh's Windows rules; send them [as a Wazuh agent](#send-as-a-wazuh-agent) ([why](docs/compatibility.md#windows-events)) |
 | Microsoft Windows | Sysmon (1, 3, 11) | `microsoft.windows.sysmon` | `xml`, `wazuh_eventchannel` | Same as Security |
 | Palo Alto Networks PAN-OS | threat/vulnerability | `panw.panos.threat` | default | |
 | Palo Alto Networks PAN-OS | traffic | `panw.panos.traffic` | default | |

@@ -219,7 +219,26 @@ def sink_record(sink: Sink, target_name: str | None) -> dict[str, Any]:
     if sink.type == "http":  # events the server accepted, and events lost to failed batches
         record["events_accepted"] = sink.sent  # type: ignore[attr-defined]
         record["events_failed"] = sink.failed  # type: ignore[attr-defined]
+    elif sink.type == "wazuh-agent":
+        record["agent"] = sink.agent  # type: ignore[attr-defined]
+        record["events_sent"] = sink.sent  # type: ignore[attr-defined]
+        record["confirmed"] = sink.confirmed  # type: ignore[attr-defined]
     return record
+
+
+def closing_warnings(sink: Sink) -> list[str]:
+    """Warnings a sink has once it is closed (only the wazuh-agent sink has any)."""
+    method = getattr(sink, "closing_warnings", None)
+    return method() if method is not None else []
+
+
+def check_sink_representation(sink: Sink, representation: str | None) -> None:
+    """The agent protocol carries the event's XML; the decoded JSON form is what comes after."""
+    if sink.type == "wazuh-agent" and representation == "wazuh_eventchannel":
+        raise InputError(
+            "a wazuh-agent target needs the 'xml' representation: the manager builds the "
+            "wazuh_eventchannel JSON itself"
+        )
 
 
 @dataclass
@@ -278,6 +297,7 @@ def _prepare(
     targets = load_workspace_config(workspace_dir).targets if out.startswith("@") else {}
     uri, target_name = resolve_target(out, targets)
     sink = open_sink(uri, workspace_dir)  # validates --out before anything is written
+    check_sink_representation(sink, rep)
     mode = identity_service.parse_identity(identity)
     source_ips = environment_service.source_ips_from(env, workspace_dir)
     return _Prepared(
@@ -442,6 +462,7 @@ def fire(
     finally:
         sink.close()
     assert stats is not None
+    warnings += closing_warnings(sink)
     finished = clock.now()
     device = stats.device
     record: dict[str, Any] = {

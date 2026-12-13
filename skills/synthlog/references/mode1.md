@@ -79,6 +79,7 @@ synthlog -w infra-a replay PATH --profile panw.panos.threat --retime now --out -
 | `file:DIR` | one file per device in DIR |
 | `syslog://HOST:PORT?proto=udp` | syslog over UDP; `proto=tcp` also takes `&framing=lf` or `&framing=octet` |
 | `https://HOST:PORT/PATH` | NDJSON over HTTP; `&batch=N`, `&token_env=NAME` (the token is read from that environment variable, never written in a file) |
+| `wazuh-agent://HOST:1514` | as a registered Wazuh agent; the key comes from `WAZUH_AGENT_KEY`, or `?key_env=NAME`, or `?key_file=PATH` (see section 8) |
 | `@NAME` | a named target from `targets` in the workspace's `synthlog.yaml` |
 
 Rule 4 applies: for any target that is not stdout, a file or localhost, show the `--dry-run` output and wait for the user's yes. Never invent a target; store one the user gave under `targets` so later sessions can use `@NAME`.
@@ -94,5 +95,7 @@ synthlog -w infra-a doctor --identity --env examplecorp --json
 ## 8. Notes for Wazuh
 
 - Windows events sent over syslog (XML) are received but do not reach the Windows rules: Wazuh builds those from agent EventChannel input. Use `--representation wazuh_eventchannel` only when the user's ingest path expects that JSON.
+- To reach the Windows rules, send with `--out wazuh-agent://HOST:1514` and the default `xml` representation. It needs a registered agent. `synthlog wazuh-agent enroll HOST --name NAME --key-file PATH` registers one and saves its key. This adds an agent record on the manager, so ask the user first, every time. Never read, print or copy the key file or the key variable, and never use the key of a real agent.
+- `run.json` has `sink.confirmed` for this target. `false` means the manager did not acknowledge the end of the session: tell the user that events may be missing. Each run also raises Wazuh's own rule 506 (agent stopped), which is not part of the test data.
 - Over UDP a busy manager may drop some events; compare `run.json` with the manager's counters rather than assuming loss is a synthlog bug.
 - `synthlog profile validate PROFILE --wazuh URL` sends rendered samples to the Wazuh `/logtest` API (credentials from `WAZUH_API_USER` and `WAZUH_API_PASSWORD`; never ask for or type the password yourself).

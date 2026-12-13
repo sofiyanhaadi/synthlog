@@ -41,6 +41,8 @@ from synthlog.services.fire import (
     _new_run_dir,
     _sink_label,
     check_representation,
+    check_sink_representation,
+    closing_warnings,
     load_approved,
     pacing_summary,
     plan_timing,
@@ -214,6 +216,7 @@ def _prepare(
     targets = load_workspace_config(workspace_dir).targets if out.startswith("@") else {}
     uri, target_name = resolve_target(out, targets)
     sink = open_sink(uri, workspace_dir)  # validates --out before anything is written
+    check_sink_representation(sink, representation)
     id_mode = identity_service.parse_identity(identity)
     source_ips = environment_service.source_ips_from(env, workspace_dir)
     device = (
@@ -386,6 +389,7 @@ def replay(
         interrupted = True
     finally:
         sink.close()
+    warnings += closing_warnings(sink)
     finished = clock.now()
     profile = prep.profile
     record: dict[str, Any] = {

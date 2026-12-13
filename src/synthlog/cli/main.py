@@ -15,6 +15,7 @@ from synthlog.cli.run import run
 from synthlog.cli.samples import samples_app
 from synthlog.cli.scenario import scenario_app
 from synthlog.cli.skill import skill_app
+from synthlog.cli.wazuh_agent import wazuh_agent_app
 from synthlog.cli.workspace import workspace_app
 from synthlog.services import schema as schema_service
 from synthlog.services import system
@@ -27,6 +28,7 @@ app.add_typer(env_app, name="env")
 app.add_typer(scenario_app, name="scenario")
 app.add_typer(catalog_app, name="catalog")
 app.add_typer(skill_app, name="skill")
+app.add_typer(wazuh_agent_app, name="wazuh-agent")
 app.command("fire")(fire)
 app.command("replay")(replay)
 app.command("run")(run)

@@ -47,6 +47,8 @@ from synthlog.services.fire import (
     _parse_start,
     _sink_label,
     check_representation,
+    check_sink_representation,
+    closing_warnings,
     load_approved,
     pacing_summary,
     parse_edge_cases,
@@ -218,6 +220,8 @@ def _prepare(
     targets = load_workspace_config(workspace_dir).targets if out.startswith("@") else {}
     uri, target_name = resolve_target(out, targets)
     sink = open_sink(uri, workspace_dir)
+    for planned_source in sources:
+        check_sink_representation(sink, planned_source.representation)
     mode = identity_service.parse_identity(identity)
     source_ips = environment_service.source_ips_from(env, workspace_dir)
     chosen_seed = seed if seed is not None else (stream.seed if stream.seed is not None else 1)
@@ -483,6 +487,7 @@ def fire_stream(
     finally:
         prep.sink.close()
     assert stats is not None
+    warnings += closing_warnings(prep.sink)
     record = _record(
         prep,
         run_dir.name,

@@ -59,7 +59,7 @@ Tell the user what the status means before going on:
 | `stale` | Approved, then edited: needs a new revision and re-approval (commands refuse it with exit 2). |
 | `samples_only` | No profile yet: one has to be built from samples (see references/profiles.md), then reviewed by a human. |
 | not in the catalog | The user has to provide samples (rule 1 applies) or choose another product. |
-| collection `API/cloud` | In production the SIEM pulls these logs from the vendor API. synthlog only sends by file, HTTP or syslog, so the ingest path tested differs from production (example: Vision One). |
+| collection `API/cloud` | In production the SIEM pulls these logs from the vendor API. synthlog only sends by file, HTTP, syslog or as a Wazuh agent, so the ingest path tested differs from production (example: Vision One). |
 
 ## Talking to synthlog
 

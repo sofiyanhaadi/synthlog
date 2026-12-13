@@ -2,9 +2,9 @@
 
 ## Wazuh
 
-Tested with Wazuh 4.9.0 via the `/logtest` API and syslog input. Decoder and rule names were also
-checked against the Wazuh 4.14 ruleset. Other versions are likely to work where those decoders
-and rules are unchanged, but have not been tested.
+Tested with Wazuh 4.9.0 via the `/logtest` API, syslog input and the agent protocol. Decoder and
+rule names were also checked against the Wazuh 4.14 ruleset. Other versions are likely to work
+where those decoders and rules are unchanged, but have not been tested.
 
 synthlog does not contain Wazuh files. `profile validate --wazuh URL` sends sample lines and
 rendered lines to the manager's `PUT /logtest` endpoint (the `<PRI>` header is dropped first,
@@ -27,8 +27,8 @@ as Wazuh does before analysis) and passes when the decoder named in the profile'
 Wazuh's built-in Windows rules need the internal `windows_eventchannel` decoder, which only
 runs on events that arrive through an agent's Windows event channel queue. `/logtest` cannot
 reach it, so Windows events sent by synthlog over syslog or to a file are decoded as plain
-`json` and do not reach the Windows rules. Getting them to the Windows rules needs the agent
-path, which synthlog does not implement in v1.
+`json` and do not reach the Windows rules. Getting them to the Windows rules needs the
+[agent path](#the-agent-path).
 
 For Windows profiles `validate --wazuh` therefore does two things: it checks that `/logtest`
 decodes the line as `json` with the expected fields, and it reads the expected rule
@@ -44,6 +44,43 @@ definitions from `GET /rules` and tests their field conditions against the decod
 
 4648 has no rule of its own. The rule ids for Sysmon events in the Sysmon profile were
 written from memory and have not been confirmed against a manager yet.
+
+### The agent path
+
+`--out wazuh-agent://HOST:1514` sends as one registered agent over TCP (AES). The message
+format follows Wazuh 4.9.0.
+
+One event of each Windows Security type and 12 Sysmon events were sent to a Wazuh 4.9.0 manager
+this way. Rule ids of the alerts, as facts only:
+
+| Events sent | Rule ids that fired |
+|---|---|
+| 4624, network and RDP logon | 92652, 92653 |
+| 4625, bad password and unknown user | 60122, twice |
+| 4672 | 67028 |
+| 4720 | 60109 |
+| 4648 | none, as expected |
+| Sysmon 11 (3 events) | 92213, three times |
+| Sysmon 1 (5 events) and 3 (4 events) | none |
+
+Windows Security 4624 raised the more specific rules instead of 60106. Lines of other products
+were tested on this path only against a simulated manager.
+
+| Line | Sent as |
+|---|---|
+| Windows event in XML (`xml`, the default representation) | event channel queue, with the message text and the XML, as an agent on Windows sends it |
+| Any other line | log file queue, location `synthlog-<device id>`, without the syslog `<PRI>` |
+
+- `synthlog wazuh-agent enroll` registers the agent (TCP 1515). That adds an agent record on the
+  manager, which stays until you remove it there. A key from the Wazuh dashboard or API works too.
+- The agent reports version v4.0.0, because a manager refuses agents newer than itself, and the
+  name `synthlog` as its operating system. It shows as disconnected after each run, and the end
+  of each run raises one alert of its own, rule 506 ("Wazuh agent stopped").
+- At the end of a run synthlog asks the manager for an acknowledgement. `run.json` records it as
+  `sink.confirmed`; without it the run ends with a warning. The acknowledgement says that the
+  manager read the events, not that a rule matched.
+- Whatever the manager sends to the agent (shared configuration, commands) is ignored.
+- Expect about 200 events per second. Use syslog for load tests.
 
 ### Rules that fired in the project's own lab demo
 

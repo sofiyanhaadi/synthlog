@@ -21,7 +21,8 @@ from synthlog.services import stream as stream_service
 
 OUT_HELP = (
     "'-' for stdout, 'file:<dir>', 'syslog://host:port?proto=udp|tcp' (tcp also takes "
-    "&framing=lf|octet), 'http(s)://host:port/path' (NDJSON; &batch=N, &token_env=NAME) "
+    "&framing=lf|octet), 'http(s)://host:port/path' (NDJSON; &batch=N, &token_env=NAME), "
+    "'wazuh-agent://host:port' (as a registered Wazuh agent; ?key_env=NAME or ?key_file=PATH) "
     "or '@name' from synthlog.yaml targets."
 )
 _EVENT = typer.Option(

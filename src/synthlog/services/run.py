@@ -29,6 +29,7 @@ from synthlog.scenario.realtime import DEFAULT_SPEED, Schedule, parse_speed, wal
 from synthlog.scenario.router import RouteError
 from synthlog.scenario.timeline import TimelineItem, build_timeline, merge_background
 from synthlog.services import scenario as scenario_service
+from synthlog.services.fire import closing_warnings, sink_record
 from synthlog.workspace.layout import load_workspace_config
 from synthlog.workspace.resolve import resolve
 
@@ -244,7 +245,13 @@ def run(
         sink.close()
     stats = backfill.stats
 
-    warnings = [*prepared.warnings, *ctx.warnings, *route_warnings, *plan.warnings]
+    warnings = [
+        *prepared.warnings,
+        *ctx.warnings,
+        *route_warnings,
+        *plan.warnings,
+        *closing_warnings(sink),
+    ]
     ground_truth.write(
         run_dir / "GROUND_TRUTH.md",
         scenario=scenario,
@@ -454,12 +461,6 @@ def _record(
                 "source": item.source,
             }
         )
-    sink_record: dict[str, Any] = {"type": sink.type, "target": sink_target}
-    if target_name:
-        sink_record["name"] = target_name
-    if sink.type == "http":
-        sink_record["events_accepted"] = sink.sent  # type: ignore[attr-defined]
-        sink_record["events_failed"] = sink.failed  # type: ignore[attr-defined]
     record: dict[str, Any] = {
         "run_id": run_dir.name,
         "kind": "scenario",
@@ -477,7 +478,7 @@ def _record(
         "status": "interrupted" if interrupted else "failed" if failure else "completed",
         "interrupted": interrupted,
         "profiles": profiles,
-        "sink": sink_record,
+        "sink": {**sink_record(sink, target_name), "target": sink_target},
         "counts": {
             "total": stats.total,
             "by_device": dict(sorted(stats.by_device.items())),

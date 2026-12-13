@@ -1,4 +1,4 @@
-"""Sinks: where rendered log lines go: stdout, files per device, or a syslog receiver."""
+"""Sinks: where rendered log lines go: stdout, files per device, or a network receiver."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import BinaryIO, Protocol
 from synthlog.errors import InputError
 from synthlog.output.http import HttpSink, parse_http_uri
 from synthlog.output.syslog import SyslogSink, parse_syslog_uri
+from synthlog.output.wazuh_agent import WazuhAgentSink, parse_wazuh_agent_uri
 
 
 class Sink(Protocol):
@@ -77,7 +78,8 @@ class FileSink:
 
 
 def open_sink(spec: str, workspace_dir: Path) -> Sink:
-    """Create a sink from `--out`: `-`, `file:<dir>` (relative to the workspace), syslog or http.
+    """Create a sink from `--out`: `-`, `file:<dir>` (relative to the workspace), syslog, http
+    or wazuh-agent.
 
     Creating a sink never writes or connects; that happens on the first `write`.
     """
@@ -93,7 +95,9 @@ def open_sink(spec: str, workspace_dir: Path) -> Sink:
         return SyslogSink(parse_syslog_uri(spec))
     if scheme in ("http", "https"):
         return HttpSink(parse_http_uri(spec))
+    if scheme == "wazuh-agent":
+        return WazuhAgentSink(parse_wazuh_agent_uri(spec))
     raise InputError(
         f"unknown output '{spec}'; use '-', 'file:<dir>', 'syslog://host:port?proto=udp|tcp', "
-        "'http(s)://host:port/path' or '@name'"
+        "'http(s)://host:port/path', 'wazuh-agent://host:port' or '@name'"
     )
