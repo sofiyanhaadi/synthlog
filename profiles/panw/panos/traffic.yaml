@@ -8,7 +8,7 @@ vendor: Palo Alto Networks
 product: PAN-OS
 log_type: traffic
 version_ref: "PAN-OS 11.0"
-revision: 3
+revision: 4
 status: approved
 description: PAN-OS TRAFFIC log. Ended sessions (end) and sessions refused by policy (drop, deny).
 provenance:
@@ -16,7 +16,7 @@ provenance:
     - elastic-integrations@7500e656:packages/panw/data_stream/panos/_dev/test/pipeline/test-panw-panos-traffic-sample.log
   select: {type: TRAFFIC}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: fa1fda9e48e7fba150c61fa4ff33ba32738dd674bf737732254fa92aeec123d2}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-14, sha256: 5739d351b22700d07b8df1f2785a65dc3e3d7eb5e8d68c19ad018f11f774186c}
 format:
   envelope: {type: rfc3164, facility: 1, severity: 6}
   body: {type: csv}
@@ -175,6 +175,15 @@ observes:
   - activity: net.connection
     when: {outcome: allowed}
     event_type: traffic_end
+    # The volume of the scenario's connection (`bytes`, `bytes_sent`, `bytes_received`).
+    set:
+      bytes: {from: activity.conn.bytes}
+      bytes_sent: {from: activity.conn.sent}
+      bytes_received: {from: activity.conn.received}
+      packets: {from: activity.conn.packets}
+      elapsed: {from: activity.conn.elapsed}
+      packets_sent: {from: activity.conn.sent_packets}
+      packets_received: {from: activity.conn.received_packets}
   - activity: net.connection
     when: {outcome: blocked}
     event_type: traffic_deny

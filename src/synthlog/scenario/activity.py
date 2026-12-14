@@ -75,8 +75,23 @@ class NetConnection(_Network):
     port: int = Field(ge=0, le=65535)
     proto: Literal["tcp", "udp", "icmp"] = "tcp"
     app: str | None = None
-    bytes: int | None = Field(None, ge=0)
+    bytes: int | None = Field(
+        None,
+        ge=0,
+        description="Bytes of the session in both directions, for a download: a tenth of them "
+        "counts as sent by the source. For an upload use `bytes_sent`.",
+    )
+    bytes_sent: int | None = Field(
+        None, ge=0, description="Bytes the source sent, e.g. the size of an exfiltration."
+    )
+    bytes_received: int | None = Field(None, ge=0, description="Bytes the source received.")
     outcome: Literal["allowed", "blocked"] = "allowed"
+
+    @model_validator(mode="after")
+    def _one_size(self) -> NetConnection:
+        if self.bytes is not None and (self.bytes_sent, self.bytes_received) != (None, None):
+            raise ValueError("use either 'bytes' or 'bytes_sent' and 'bytes_received'")
+        return self
 
 
 class NetExploit(_Network):
@@ -121,6 +136,18 @@ class AccountChange(_Activity):
     action: Literal["created", "deleted", "enabled", "disabled", "password_reset"] = "created"
 
 
+class FileInfo(_Strict):
+    """Version information of a program, where a scenario needs to state it."""
+
+    original_file_name: str | None = Field(
+        None, description="e.g. `rclone.exe`, also when the program was renamed."
+    )
+    description: str | None = None
+    product: str | None = None
+    company: str | None = None
+    file_version: str | None = None
+
+
 class HostProcess(_Activity):
     type: Literal["host.process"]
     host: str
@@ -133,11 +160,25 @@ class HostProcess(_Activity):
         description="Command line of the parent process; left out, it is the parent path "
         "(in double quotes when the path has a space, as Windows writes it).",
     )
+    file_info: FileInfo | None = Field(
+        None,
+        description="Version information of `image` (Sysmon OriginalFileName, Description, "
+        "Product, Company, FileVersion). Known for Windows programs in their own folder; any "
+        "other program has none unless it is given here.",
+    )
+    integrity: Literal["Low", "Medium", "High", "System"] | None = Field(
+        None,
+        description="Integrity level; left out, System for a service account, High for a "
+        "privileged user of the environment, else Medium.",
+    )
 
 
 class HostNetwork(_Activity):
     type: Literal["host.network"]
     host: str
+    user: str | None = Field(
+        None, description="Account of the process; the host's owner if left out."
+    )
     process: str
     dst: Endpoint
     port: int = Field(ge=0, le=65535)
@@ -146,6 +187,9 @@ class HostNetwork(_Activity):
 class HostFile(_Activity):
     type: Literal["host.file"]
     host: str
+    user: str | None = Field(
+        None, description="Account of the process; the host's owner if left out."
+    )
     process: str
     path: str = Field(description="File path.")
     action: Literal["create", "modify", "delete"] = "create"

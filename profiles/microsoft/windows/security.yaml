@@ -31,7 +31,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: security
 version_ref: Windows Server 2012 R2 Security audit schema (4624 v1; 4625, 4648, 4672, 4720 v0)
-revision: 6
+revision: 7
 status: approved
 description: Windows Security audit events as XML, one per line, from an EXAMPLECORP endpoint (logon, failed logon, explicit credentials, special privileges, user created).
 provenance:
@@ -41,7 +41,7 @@ provenance:
     - synthlog:samples/windows/security/4672-special-privileges.json
     - synthlog:samples/windows/security/4720-user-created.json
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: a81fb8317210b25add81f368bac194d1965e5df2c96f91d98d48c0be6ab852ec}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-14, sha256: 98bd45f4eb8be75cb548cb967188564c3f323664595913f1dee45d3603c22d66}
 format:
   name: xml
   envelope: {type: none}
@@ -264,14 +264,29 @@ observes:
   - activity: auth.logon
     when: {outcome: success, logon_type: 10}
     event_type: logon_remote_interactive
-  - {activity: auth.logon, when: {outcome: success, privileged: true}, event_type: special_privileges}
+  - activity: auth.logon
+    when: {outcome: success, privileged: true}
+    event_type: special_privileges
+    set:
+      e4672.SubjectUserSid: {from: user.sid}
+      e4672.SubjectUserName: {from: user.account}
   - activity: auth.logon
     when: {outcome: failure, reason: bad_password}
     event_type: logon_failed_bad_password
   - activity: auth.logon
     when: {outcome: failure, reason: unknown_user}
     event_type: logon_failed_unknown_user
-  - {activity: account.change, when: {action: created}, event_type: user_created}
+    set: {e4625.TargetUserName: {from: activity.user}}
+  # The actor creates the account; on a host with the role `dc` it is a domain account.
+  - activity: account.change
+    when: {action: created}
+    event_type: user_created
+    set:
+      e4720.TargetUserName: {from: activity.target}
+      e4720.TargetDomainName: {from: activity.target.domain}
+      e4720.TargetSid: {from: activity.target.sid}
+      e4720.SubjectUserSid: {from: user.sid}
+      e4720.SubjectUserName: {from: user.account}
 validation:
   wazuh:
     # Wazuh's Windows rules (60000 and below) need the decoder windows_eventchannel, which is

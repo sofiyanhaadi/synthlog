@@ -38,12 +38,17 @@ from synthlog.env.lab_default import (
 )
 from synthlog.models.environment import EnvDevice, EnvironmentFile, Host
 from synthlog.pipeline.activity import connection, http_request
+from synthlog.pipeline.process_info import process_info
 from synthlog.profiles.schema import Profile
 from synthlog.scenario.activity import Endpoint, HostNetwork, NetConnection, NetExploit
 
 EPHEMERAL_PORTS = (32768, 60999)
 _ADMIN_RID = 1121
 _FIRST_RID = 1104
+_BUILT_IN_RID = 500  # the built-in administrator account of a domain
+_DC_ROLES = ("dc", "domain_controller")
+# Service accounts, by upper-cased name: they are not accounts of the domain.
+_SERVICE_SIDS = {"SYSTEM": "S-1-5-18", "LOCAL SERVICE": "S-1-5-19", "NETWORK SERVICE": "S-1-5-20"}
 
 
 def _rng(*parts: object) -> random.Random:
@@ -172,14 +177,28 @@ class ScenarioContext:
         """The user `name` (a user of the environment, or any account name) in the AD domain."""
         domain = self.env.org.ad_domain or DOMAIN
         entry = self._users.get(name.lower())
+        if entry is None and name.upper() in _SERVICE_SIDS:
+            return {
+                "name": f"NT AUTHORITY\\{name.upper()}",
+                "account": name.upper(),
+                "domain": "NT AUTHORITY",
+                "sid": _SERVICE_SIDS[name.upper()],
+                "admin_account": self._admin_account,
+                "admin_sid": self._admin_sid,
+            }
         if entry is not None:
             index, user = entry
             account = user.name
             sid = user.sid or f"{self._domain_sid}-{_FIRST_RID + index}"
         else:
             account = name
+            if name.lower() == "administrator":
+                return self._domain_user(domain, account, f"{self._domain_sid}-{_BUILT_IN_RID}")
             digest = hashlib.sha256(name.lower().encode("utf-8")).digest()
             sid = f"{self._domain_sid}-{20000 + int.from_bytes(digest[:3], 'big') % 100000}"
+        return self._domain_user(domain, account, sid)
+
+    def _domain_user(self, domain: str, account: str, sid: str) -> dict[str, Any]:
         return {
             "name": f"{domain}\\{account}",
             "account": account,
@@ -192,10 +211,28 @@ class ScenarioContext:
     def host_and_user(
         self, host: Host, subject: str | None
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """The host, and the user the event is about (`subject`, else the host's owner)."""
-        who = subject or host.owner
-        user = self.user_context(who) if who else {}
-        return self.host_context(host), user
+        """The host, and the user the event is about (`subject`, else the host's owner, else the
+        SYSTEM account)."""
+        return self.host_context(host), self.user_context(subject or host.owner or "SYSTEM")
+
+    def _integrity(self, user: str | None) -> str:
+        if user is None or user.upper() in _SERVICE_SIDS:
+            return "System"
+        entry = self._users.get(user.lower())
+        return "High" if entry is not None and entry[1].privileged else "Medium"
+
+    def _new_account(self, host: Host | None, name: str) -> dict[str, Any]:
+        """`target.domain` and `target.sid` of the account an `account.change` is about.
+
+        On a domain controller it is a domain account, with the SID its later logons have; on any
+        other host it is a local one.
+        """
+        if host is not None and (host.role or "").lower() not in _DC_ROLES:
+            rid = _rng(self.seed, "local-account", host.name, name.lower()).randint(1001, 1999)
+            machine = self.host_context(host)["machine_sid"]
+            return {"target.domain": host.name, "target.sid": f"{machine}-{rid}"}
+        user = self.user_context(name)
+        return {"target.domain": user["domain"], "target.sid": user["sid"]}
 
     def segment_of(self, ip: str | None, host: str | None = None) -> str | None:
         """The segment of an address (or of a named host); outside every segment is external."""
@@ -271,7 +308,7 @@ class ScenarioContext:
         out: dict[str, Any] = {"type": activity.type, "proto": "tcp"}
         for name, value in activity.model_dump(
             mode="json",
-            exclude={"type", "src", "dst", "detect", "path", "count", "parent_command_line"},
+            exclude={"type", "src", "dst", "detect", "count", "parent_command_line"},
         ).items():
             if value is not None and not isinstance(value, dict | list):
                 out[name] = value
@@ -298,11 +335,19 @@ class ScenarioContext:
                 out["src.ip"] = str(activity.source_ip)
         elif activity.type == "host.process":
             out["sha1"] = f"{_rng(self.seed, key, 'sha1').getrandbits(160):040X}"
+            given = activity.file_info.model_dump() if activity.file_info else None
+            out.update(process_info(activity.image, given))
+            if activity.integrity is None:
+                owner = self._hosts.get(activity.host.lower())
+                out["integrity"] = self._integrity(activity.user or (owner and owner.owner))
             if activity.parent:
                 out["parent.image"] = activity.parent
                 out["parent.command_line"] = activity.parent_command_line or (
                     f'"{activity.parent}"' if " " in activity.parent else activity.parent
                 )
+        elif activity.type == "account.change":
+            host = self._hosts.get(activity.host.lower())
+            out.update(self._new_account(host, activity.target))
         elif activity.type == "host.file":
             out["image"] = activity.process
         if activity.detect:

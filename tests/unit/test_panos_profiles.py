@@ -20,6 +20,7 @@ FOLDER = LIBRARY / "panw" / "panos"
 BUNDLED_REF = "synthlog:samples/panw/panos/threat-vulnerability-log4shell.log"
 START = datetime(2026, 12, 4, 7, 0, tzinfo=UTC)
 COLUMNS = {"panw.panos.threat": 121, "panw.panos.traffic": 115}
+REVISIONS = {"panw.panos.threat": 3, "panw.panos.traffic": 4}
 
 
 def _load(profile_id: str):
@@ -29,7 +30,7 @@ def _load(profile_id: str):
 @pytest.mark.parametrize("profile_id", COLUMNS)
 def test_profile_loads_and_references_are_consistent(profile_id):
     profile = _load(profile_id)
-    assert profile.id == profile_id and profile.revision == 3
+    assert profile.id == profile_id and profile.revision == REVISIONS[profile_id]
     assert not check_references(profile)
     assert profile.status in {"validated", "approved"}
     assert profile.version_ref == "PAN-OS 11.0"

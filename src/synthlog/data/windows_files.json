@@ -1,0 +1,621 @@
+{
+ "note": "Version information of Windows programs by lower-case path (SysWOW64 counts as System32), as Sysmon event 1 reports it. Names, descriptions, products and companies were read from the files of a Windows 11 installation on 14 December 2026; entries with `verified: false` were not (the file was not there). The version numbers are set to build 17763.",
+ "files": {
+  "c:\\windows\\explorer.exe": {
+   "original_file_name": "EXPLORER.EXE",
+   "description": "Windows Explorer",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\regedit.exe": {
+   "original_file_name": "REGEDIT.EXE",
+   "description": "Registry Editor",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\arp.exe": {
+   "original_file_name": "arp.exe",
+   "description": "TCP/IP Arp Command",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\at.exe": {
+   "original_file_name": "AT.EXE",
+   "description": "Schedule service command line interface",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\attrib.exe": {
+   "original_file_name": "ATTRIB.EXE",
+   "description": "Attribute Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\backgroundtaskhost.exe": {
+   "original_file_name": "backgroundTaskHost.exe",
+   "description": "Background Task Host",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\bcdedit.exe": {
+   "original_file_name": "bcdedit.exe",
+   "description": "Boot Configuration Data Editor",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\bitsadmin.exe": {
+   "original_file_name": "bitsadmin.exe",
+   "description": "BITS administration utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "7.8.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\certutil.exe": {
+   "original_file_name": "CertUtil.exe",
+   "description": "CertUtil.exe",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\cipher.exe": {
+   "original_file_name": "CIPHER.EXE",
+   "description": "File Encryption Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\cmd.exe": {
+   "original_file_name": "Cmd.Exe",
+   "description": "Windows Command Processor",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\cmdkey.exe": {
+   "original_file_name": "cmdkey.exe",
+   "description": "Credential Manager Command Line Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\conhost.exe": {
+   "original_file_name": "CONHOST.EXE",
+   "description": "Console Window Host",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\consent.exe": {
+   "original_file_name": "consent.exe",
+   "description": "Consent UI for administrative applications",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\cscript.exe": {
+   "original_file_name": "cscript.exe",
+   "description": "Microsoft ® Console Based Script Host",
+   "product": "Microsoft ® Windows Script Host",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1"
+  },
+  "c:\\windows\\system32\\curl.exe": {
+   "original_file_name": "curl.exe",
+   "description": "The curl executable",
+   "product": "The curl executable",
+   "company": "curl, https://curl.se/",
+   "file_version": "8.23.0"
+  },
+  "c:\\windows\\system32\\diskshadow.exe": {
+   "original_file_name": "diskshadow.exe",
+   "description": "DiskShadow",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\dllhost.exe": {
+   "original_file_name": "dllhost.exe",
+   "description": "COM Surrogate",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\dsquery.exe": {
+   "original_file_name": "dsquery.exe",
+   "description": "Microsoft AD DS/LDS query command line utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\esentutl.exe": {
+   "original_file_name": "esentutl.exe",
+   "description": "Extensible Storage Engine Utilities for Microsoft(R) Windows(R)",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\find.exe": {
+   "original_file_name": "FIND.EXE",
+   "description": "Find String (grep) Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\findstr.exe": {
+   "original_file_name": "FINDSTR.EXE",
+   "description": "Find String (QGREP) Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\forfiles.exe": {
+   "original_file_name": "forfiles.exe",
+   "description": "ForFiles - Executes a command on selected files",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\fsutil.exe": {
+   "original_file_name": "fsutil.exe",
+   "description": "fsutil.exe",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\gpresult.exe": {
+   "original_file_name": "gprslt.exe",
+   "description": "Query Group Policy RSOP Data",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\gpupdate.exe": {
+   "original_file_name": "GPUpdate.exe",
+   "description": "Microsoft® Group Policy Update Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\hostname.exe": {
+   "original_file_name": "hostname.exe",
+   "description": "Hostname APP",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\icacls.exe": {
+   "original_file_name": "iCACLS.EXE",
+   "description": "-",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\ipconfig.exe": {
+   "original_file_name": "ipconfig.exe",
+   "description": "IP Configuration Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\klist.exe": {
+   "original_file_name": "klist.exe",
+   "description": "Tool for managing the Kerberos ticket cache",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\lsass.exe": {
+   "original_file_name": "lsass.exe",
+   "description": "Local Security Authority Process",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\mmc.exe": {
+   "original_file_name": "mmc.exe",
+   "description": "Microsoft Management Console",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\more.com": {
+   "original_file_name": "MORE.COM",
+   "description": "More Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\mshta.exe": {
+   "original_file_name": "MSHTA.EXE",
+   "description": "Microsoft (R) HTML Application host",
+   "product": "Internet Explorer",
+   "company": "Microsoft Corporation",
+   "file_version": "11.00.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\msiexec.exe": {
+   "original_file_name": "msiexec.exe",
+   "description": "Windows® installer",
+   "product": "Windows Installer - Unicode",
+   "company": "Microsoft Corporation",
+   "file_version": "5.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\mstsc.exe": {
+   "original_file_name": "mstsc.exe",
+   "description": "Remote Desktop Connection",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\net.exe": {
+   "original_file_name": "net.exe",
+   "description": "Net Command",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\net1.exe": {
+   "original_file_name": "net1.exe",
+   "description": "Net Command",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\netsh.exe": {
+   "original_file_name": "netsh.exe",
+   "description": "Network Command Shell",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\netstat.exe": {
+   "original_file_name": "netstat.exe",
+   "description": "TCP/IP Netstat Command",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\nltest.exe": {
+   "original_file_name": "nltestrk.exe",
+   "description": "Microsoft® Logon Server Test Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\notepad.exe": {
+   "original_file_name": "NOTEPAD.EXE",
+   "description": "Notepad",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\nslookup.exe": {
+   "original_file_name": "nslookup.exe",
+   "description": "nslookup",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\ntdsutil.exe": {
+   "original_file_name": "ntdsutil.exe",
+   "description": "NT5DS",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\odbcconf.exe": {
+   "original_file_name": "odbcconf.exe",
+   "description": "ODBC Driver Configuration Program",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\openssh\\scp.exe": {
+   "original_file_name": "-",
+   "description": "-",
+   "product": "OpenSSH for Windows",
+   "company": "-",
+   "file_version": "9.5.6.5"
+  },
+  "c:\\windows\\system32\\openssh\\sftp.exe": {
+   "original_file_name": "-",
+   "description": "-",
+   "product": "OpenSSH for Windows",
+   "company": "-",
+   "file_version": "9.5.6.5"
+  },
+  "c:\\windows\\system32\\openssh\\ssh.exe": {
+   "original_file_name": "-",
+   "description": "-",
+   "product": "OpenSSH for Windows",
+   "company": "-",
+   "file_version": "9.5.6.5"
+  },
+  "c:\\windows\\system32\\ping.exe": {
+   "original_file_name": "ping.exe",
+   "description": "TCP/IP Ping Command",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\query.exe": {
+   "original_file_name": "query.exe",
+   "description": "MultiUser Query Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\quser.exe": {
+   "original_file_name": "quser.exe",
+   "description": "Query User Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\qwinsta.exe": {
+   "original_file_name": "qwinsta.exe",
+   "description": "Query Session Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\reg.exe": {
+   "original_file_name": "reg.exe",
+   "description": "Registry Console Tool",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\regsvr32.exe": {
+   "original_file_name": "REGSVR32.EXE",
+   "description": "Microsoft(C) Register Server",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\robocopy.exe": {
+   "original_file_name": "robocopy.exe",
+   "description": "Microsoft Robocopy",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\route.exe": {
+   "original_file_name": "route.exe",
+   "description": "TCP/IP Route Command",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\runas.exe": {
+   "original_file_name": "RUNAS.EXE",
+   "description": "Run As Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\rundll32.exe": {
+   "original_file_name": "RUNDLL32.EXE",
+   "description": "Windows host process (Rundll32)",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\runtimebroker.exe": {
+   "original_file_name": "RuntimeBroker.exe",
+   "description": "Runtime Broker",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\sc.exe": {
+   "original_file_name": "sc.exe",
+   "description": "Service Control Manager Configuration Tool",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\schtasks.exe": {
+   "original_file_name": "schtasks.exe",
+   "description": "Task Scheduler Configuration Tool",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\searchprotocolhost.exe": {
+   "original_file_name": "SearchProtocolHost.exe",
+   "description": "Microsoft Windows Search Protocol Host",
+   "product": "Windows® Search",
+   "company": "Microsoft Corporation",
+   "file_version": "7.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\services.exe": {
+   "original_file_name": "services.exe",
+   "description": "Services and Controller app",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\setspn.exe": {
+   "original_file_name": "setspn.exe",
+   "description": "Query or reset the computer's SPN attribute",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\shutdown.exe": {
+   "original_file_name": "SHUTDOWN.EXE",
+   "description": "Windows Shutdown and Annotation Tool",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\spoolsv.exe": {
+   "original_file_name": "spoolsv.exe",
+   "description": "Spooler SubSystem App",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\svchost.exe": {
+   "original_file_name": "svchost.exe",
+   "description": "Host Process for Windows Services",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\systeminfo.exe": {
+   "original_file_name": "sysinfo.exe",
+   "description": "Displays system information",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\takeown.exe": {
+   "original_file_name": "takeown.exe",
+   "description": "Takes ownership of a file",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\tar.exe": {
+   "original_file_name": "bsdtar",
+   "description": "bsdtar archive tool",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "3.8.9 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\taskhostw.exe": {
+   "original_file_name": "taskhostw.exe",
+   "description": "Host Process for Windows Tasks",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\taskkill.exe": {
+   "original_file_name": "taskkill.exe",
+   "description": "Terminates Processes",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\tasklist.exe": {
+   "original_file_name": "tasklist.exe",
+   "description": "Lists the current running tasks",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\timeout.exe": {
+   "original_file_name": "timeout.exe",
+   "description": "timeout - pauses command processing",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\userinit.exe": {
+   "original_file_name": "USERINIT.EXE",
+   "description": "Userinit Logon Application",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\vssadmin.exe": {
+   "original_file_name": "VSSADMIN.EXE",
+   "description": "Command Line Interface for Microsoft® Volume Shadow Copy Service ",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\wbadmin.exe": {
+   "original_file_name": "WBADMIN.EXE",
+   "description": "Command Line Interface for Microsoft® BLB Backup",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\wbem\\wmic.exe": {
+   "original_file_name": "wmic.exe",
+   "description": "WMI Commandline Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)",
+   "verified": false
+  },
+  "c:\\windows\\system32\\wbem\\wmiprvse.exe": {
+   "original_file_name": "Wmiprvse.exe",
+   "description": "WMI Provider Host",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\wevtutil.exe": {
+   "original_file_name": "wevtutil.exe",
+   "description": "Windows Event Log Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\whoami.exe": {
+   "original_file_name": "whoami.exe",
+   "description": "whoami - displays logged on user information",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\windowspowershell\\v1.0\\powershell.exe": {
+   "original_file_name": "PowerShell.EXE",
+   "description": "Windows PowerShell",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\winlogon.exe": {
+   "original_file_name": "WINLOGON.EXE",
+   "description": "Windows Logon Application",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\wscript.exe": {
+   "original_file_name": "wscript.exe",
+   "description": "Microsoft ® Windows Based Script Host",
+   "product": "Microsoft ® Windows Script Host",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1"
+  },
+  "c:\\windows\\system32\\wuauclt.exe": {
+   "original_file_name": "wuauclt.exe",
+   "description": "Windows Update",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\wusa.exe": {
+   "original_file_name": "wusa.exe",
+   "description": "Windows Update Standalone Installer",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  },
+  "c:\\windows\\system32\\xcopy.exe": {
+   "original_file_name": "XCOPY.EXE",
+   "description": "Extended Copy Utility",
+   "product": "Microsoft® Windows® Operating System",
+   "company": "Microsoft Corporation",
+   "file_version": "10.0.17763.1 (WinBuild.160101.0800)"
+  }
+ }
+}

@@ -7,6 +7,8 @@ import random
 from collections.abc import Mapping
 from typing import Any
 
+from synthlog.pipeline.process_info import process_info
+
 _URLS = (
     "/",
     "/index.php",
@@ -50,14 +52,19 @@ def process_activity(rng: random.Random, user: dict[str, Any]) -> dict[str, Any]
             "parent.image": word,
             "parent.command_line": f'"{word}" /n "{doc}"',
             "sha1": sha1,
+            "integrity": "Medium",
+            **process_info(_POWERSHELL),
         }
+    mimikatz = r"C:\Windows\Temp\mimikatz.exe"
     return {
         "detect": "Credential Dumping via Mimikatz",
-        "image": r"C:\Windows\Temp\mimikatz.exe",
+        "image": mimikatz,
         "command_line": 'mimikatz.exe "privilege::debug" "sekurlsa::logonpasswords" exit',
         "parent.image": r"C:\Windows\system32\cmd.exe",
         "parent.command_line": r"C:\Windows\system32\cmd.exe",
         "sha1": sha1,
+        "integrity": "High",
+        **process_info(mimikatz),
     }
 
 
@@ -90,6 +97,13 @@ def connection(
 
     `number` gives the values every record of one connection shares: `conn.id`, `conn.bytes`
     (the activity's `bytes` when it has them) and `conn.duration`, which is zero unless `timed`.
+
+    `conn.sent` and `conn.received` split the bytes as the side that opened the connection sees
+    them. They are the activity's `bytes_sent` and `bytes_received` when it has those; a session
+    that only has `bytes` counts as a download, with a tenth of them sent. `conn.sent_packets`,
+    `conn.received_packets` and `conn.packets` follow from the bytes, and `conn.elapsed` is a
+    session length in seconds that such an amount needs at 100 Mbit/s, for firewalls that write
+    one line at the end of a session.
     """
     sides = {
         "src": (activity.get("src.ip"), activity.get("src.port"), activity.get("src.intf")),
@@ -108,9 +122,23 @@ def connection(
         if intf is not None:
             out[f"conn.{name}.intf"] = intf
     seconds = number // 7 % 180 if timed else 0
-    given = activity.get("bytes")
+    given, sent, received = (activity.get(k) for k in ("bytes", "bytes_sent", "bytes_received"))
+    if sent is not None or received is not None:  # the side left out only acknowledges
+        sent = sent if sent is not None else received // 50
+        received = received if received is not None else sent // 50
+    elif given is not None:
+        sent, received = given // 10, given - given // 10
+    else:
+        total = 300 + number // 11 % 60_000
+        sent = total * (5 + number // 13 % 30) // 100
+        received = total - sent
     out["conn.id"] = 1_000_000 + number % 2_000_000_000
-    out["conn.bytes"] = 300 + number // 11 % 60_000 if given is None else given
+    out["conn.bytes"] = sent + received
+    out["conn.sent"], out["conn.received"] = sent, received
+    out["conn.sent_packets"] = 4 + sent // 1400 + received // 2800
+    out["conn.received_packets"] = 3 + received // 1400 + sent // 2800
+    out["conn.packets"] = out["conn.sent_packets"] + out["conn.received_packets"]
+    out["conn.elapsed"] = max(1, number // 7 % 180, (sent + received) // 12_500_000)
     out["conn.duration"] = f"0:{seconds // 60:02d}:{seconds % 60:02d}"
     return out
 

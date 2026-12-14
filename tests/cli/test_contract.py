@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import typer
@@ -122,7 +123,9 @@ def test_json_on_a_redirected_stdout_is_utf8(tmp_path):
     # A pipe on Windows defaults to the ANSI code page; PYTHONIOENCODING simulates that anywhere.
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
     env["PYTHONIOENCODING"] = "cp1252"
-    env["SYNTHLOG_HOME"] = str(tmp_path / "home")
+    env["SYNTHLOG_HOME"] = str(tmp_path)
+    library = Path(__file__).parents[1] / "fixtures" / "profiles"
+    (tmp_path / "config.yaml").write_text(f"library: {library.as_posix()}\n", encoding="utf-8")
     code = "from synthlog.cli.main import app; app()"
     args = ["profile", "show", "microsoft.windows.sysmon", "--json"]
     done = subprocess.run(

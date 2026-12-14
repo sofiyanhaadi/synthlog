@@ -28,7 +28,7 @@ Supported bodies are `kv`, `csv`, `json`, `xml`, `cef`, `leef` and `text`, after
    - event types (`event_types`: name, weight, `include` field groups, `set` overrides) for the kinds of events the product writes;
    - how each field gets its value: `const`, `gen` (time, counter, uuid, int, hex, ip...), `from` (environment, device, host, user, activity values), `pool` with `attr` and `match`, `template`, `enum`, plus `default`, `map`, `omit_empty`;
    - `observes`: which Mode 2 activities this log type records (`activity`, optional `when`, `event_type`, `set`);
-   - `activity.conn.*` for a connection-tracking firewall: `direction` (inbound, outbound), `outer.*` (the less trusted side) and `inner.*` (each `ip`, `port`, `intf`), and `id`, `bytes`, `duration`, which all records of one connection share;
+   - `activity.conn.*` for a connection-tracking firewall: `direction` (inbound, outbound), `outer.*` (the less trusted side) and `inner.*` (each `ip`, `port`, `intf`), and `id`, `bytes`, `duration`, which all records of one connection share. Any firewall can take the volume of a scenario from `sent`, `received`, `sent_packets`, `received_packets`, `packets` and `elapsed` (see `observes` in `fortinet.fortigate.traffic`);
    - `mode1` on an event type: attributes the made-up activity of a single-profile run must have for that message, for example `{proto: udp, conn.inner.port: 53}`; a scenario's activity is never changed. `cisco.asa.traffic` uses both;
    - `edge_cases`: real but awkward values (very long, special characters, empty) for parser tests;
    - `provenance.samples` as `source@version:path` references, never local paths.

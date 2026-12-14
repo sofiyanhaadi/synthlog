@@ -36,7 +36,7 @@ vendor: Microsoft
 product: Microsoft Windows
 log_type: sysmon
 version_ref: Sysmon event schema of the samples (event 1 and 3 version 5, event 11 version 2)
-revision: 4
+revision: 5
 status: approved
 description: Sysmon events as XML, one per line, from an EXAMPLECORP endpoint (process create, network connect, file create).
 provenance:
@@ -44,7 +44,7 @@ provenance:
     - elastic-integrations@7500e656:packages/windows/data_stream/sysmon_operational/_dev/test/pipeline/test-events.json
     - synthlog:samples/windows/sysmon/11-file-create.json
   authored_by: {agent: claude-code, model: claude-haiku-5-5, date: 2026-12-07}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-13, sha256: 081c24a1b379c0bc9f815bbb91450f9f3913ffa69cc99cd085b82eb8294f9245}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-14, sha256: 97733fbda83f7bdef44de55bc03c40ebc812da92762f7b928de0e2dedb8660dd}
 format:
   name: xml
   envelope: {type: none}
@@ -91,18 +91,20 @@ fields:
   - {name: e1.ProcessGuid, template: "{{e1._pguid}}"}
   - {name: e1.ProcessId, type: int, gen: int, args: {min: 1000, max: 9999}}
   - {name: e1.Image, from: activity.image}
-  - {name: e1.FileVersion, pool: process_metadata, attr: file_version, match: {image: activity.image}}
-  - {name: e1.Description, pool: process_metadata, attr: description, match: {image: activity.image}}
-  - {name: e1.Product, pool: process_metadata, attr: product, match: {image: activity.image}}
-  - {name: e1.Company, pool: process_metadata, attr: company, match: {image: activity.image}}
-  - {name: e1.OriginalFileName, pool: process_metadata, attr: original_file_name, match: {image: activity.image}}
+  # Version information of the program: known for Windows programs (data/windows_files.json, read
+  # from a Windows installation), else what the scenario gives in `file_info`, else "-".
+  - {name: e1.FileVersion, from: activity.file.file_version, default: "-"}
+  - {name: e1.Description, from: activity.file.description, default: "-"}
+  - {name: e1.Product, from: activity.file.product, default: "-"}
+  - {name: e1.Company, from: activity.file.company, default: "-"}
+  - {name: e1.OriginalFileName, from: activity.file.original_file_name, default: "-"}
   - {name: e1.CommandLine, from: activity.command_line}
   - {name: e1.CurrentDirectory, const: 'C:\Windows\system32\'}
   - {name: e1.User, template: "{e1._domain}\\{e1._account}"}
   - {name: e1.LogonGuid, template: "{{e1._lguid}}"}
   - {name: e1.LogonId, gen: hex, args: {length: 5, prefix: "0x", pad: false}}
   - {name: e1.TerminalSessionId, type: int, gen: int, args: {min: 1, max: 2}}
-  - {name: e1.IntegrityLevel, pool: process_metadata, attr: integrity_level, match: {image: activity.image}}
+  - {name: e1.IntegrityLevel, from: activity.integrity, default: Medium}
   - {name: e1.Hashes, template: "SHA1={e1._sha1}"}
   - {name: e1.ParentProcessGuid, template: "{{e1._parent_guid}}"}
   - {name: e1.ParentProcessId, type: int, gen: int, args: {min: 500, max: 9999}}
@@ -131,7 +133,8 @@ fields:
   - {name: e3.DestinationHostname, const: ""}
   - {name: e3.DestinationPort, type: int, from: activity.dst.port}
   - {name: e3.DestinationPortName, pool: destination_ports, attr: name, match: {port: activity.dst.port}}
-  # 11: file create. The writer is the activity's process; the file is under the user's profile.
+  # 11: file create. The writer is the activity's process. In Mode 1 the file is under the user's
+  # profile; in Mode 2 it is the path of the activity (see `observes`).
   - {name: e11._account, internal: true, from: user.account}
   - {name: e11._domain, internal: true, from: user.domain}
   - {name: e11._pguid, internal: true, gen: uuid}
@@ -156,28 +159,6 @@ event_types:
     include: ["System.*", "e11.*"]
     set: {System.EventID: 11, System.Version: 2, System.Task: 11}
 pools:
-  # Per image of the activity (pipeline/activity.py). Neither image is in a sample: the metadata
-  # is what a Windows PowerShell binary has and what an unsigned tool without version
-  # information gets from Sysmon ('-'). Not verified.
-  process_metadata:
-    - image: 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
-      file_version: "10.0.17763.1 (WinBuild.160101.0800)"
-      description: Windows PowerShell
-      product: "Microsoft® Windows® Operating System"
-      company: Microsoft Corporation
-      original_file_name: PowerShell.EXE
-      integrity_level: Medium
-      verified: false
-      source: "Windows PowerShell file metadata, not in a sample"
-    - image: 'C:\Windows\Temp\mimikatz.exe'
-      file_version: "-"
-      description: "-"
-      product: "-"
-      company: "-"
-      original_file_name: "-"
-      integrity_level: High
-      verified: false
-      source: "no version resource assumed (Sysmon writes '-'), not in a sample"
   # Port names by port: the IANA service names, as Sysmon writes them.
   destination_ports:
     - {port: "443", name: https, verified: false, source: "IANA service name, not in a sample"}
@@ -187,7 +168,11 @@ pools:
 observes:
   - {activity: host.process, event_type: process_create}
   - {activity: host.network, event_type: network_connect}
-  - {activity: host.file, event_type: file_create}
+  # Event 11 is a file created or overwritten; a deleted file is another event (23, 26).
+  - activity: host.file
+    when: {action: create}
+    event_type: file_create
+    set: {e11.TargetFilename: {from: activity.path}}
 validation:
   wazuh:
     # Same check as the Windows Security profile: /logtest decodes the wazuh_eventchannel line as

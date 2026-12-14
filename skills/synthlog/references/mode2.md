@@ -102,15 +102,19 @@ Activities and who logs them:
 
 | `type` | Main fields | Logged by |
 |---|---|---|
-| `net.connection` | `src`, `dst`, `port`, `proto` (tcp/udp/icmp), `app`, `bytes`, `outcome` allowed/blocked | firewalls on the path (traffic log) |
+| `net.connection` | `src`, `dst`, `port`, `proto` (tcp/udp/icmp), `app`, `bytes` or `bytes_sent`/`bytes_received`, `outcome` allowed/blocked | firewalls on the path (traffic log) |
 | `net.exploit` | `src`, `dst`, `port`, `cve`, `url`, `user_agent`, `outcome` detected/blocked | firewalls on the path with an IPS feature (IPS/threat log, the vendor's own signature for the CVE) |
 | `auth.logon` | `host`, `user`, `logon_type` (2, 3, 10), `source_ip`, `outcome` success/failure, `reason` bad_password/unknown_user, `privileged` | `windows_security` (4624, 4625; 4672 when privileged) |
 | `account.change` | `host`, `actor`, `target`, `action` (created is logged today) | `windows_security` (4720) |
-| `host.process` | `host`, `user`, `image`, `command_line`, `parent`, `parent_command_line` | `sysmon` (event 1); plus an alert per `detect` entry |
-| `host.network` | `host`, `process`, `dst`, `port` | `sysmon` (event 3) |
-| `host.file` | `host`, `process`, `path`, `action` | `sysmon` (event 11) |
+| `host.process` | `host`, `user`, `image`, `command_line`, `parent`, `parent_command_line`, `file_info`, `integrity` | `sysmon` (event 1); plus an alert per `detect` entry |
+| `host.network` | `host`, `user`, `process`, `dst`, `port` | `sysmon` (event 3) |
+| `host.file` | `host`, `user`, `process`, `path`, `action` (create is logged today) | `sysmon` (event 11) |
 
 - Endpoints (`src`, `dst`): an IP, a host name, or `host:NAME`; add `country` for GeoIP-style fields.
+- Volume: for an upload or exfiltration give `bytes_sent` (the source's side, e.g. `bytes_sent: 80000000000`); `bytes` alone counts as a download with a tenth of it sent. FortiGate, PAN-OS and ASA traffic logs show these numbers.
+- A host with `role: dc` in the environment is a domain controller: `account.change` there creates a domain account, on any other host a local one. Log on with the same account name later and it has the same SID. Put the activity on the DC for `net user ... /add /dom`.
+- `user: SYSTEM` (also `LOCAL SERVICE`, `NETWORK SERVICE`) is the service account. `integrity` follows the user: System for those, High for a `privileged` user of the environment, else Medium; set it when the attack needs another level.
+- Sysmon's OriginalFileName, Description, Product, Company and FileVersion are known for common Windows programs in their own folder (`C:\Windows\System32\nltest.exe`). Any other program has `-`; for a renamed or third-party tool state what the report gives: `file_info: {original_file_name: rclone.exe, description: ..., product: ..., company: ..., file_version: ...}`. Do not invent values.
 - `count: N` repeats an activity N times, 1 to 5 seconds apart.
 - `outcome: blocked` on network activities: devices before the first inline blocker log it as passing, the blocker logs the block. With no inline device able to block, `scenario check` warns.
 - `path: [device ids]` (net activities only) forces which devices see it.

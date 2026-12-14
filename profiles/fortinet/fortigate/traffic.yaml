@@ -5,7 +5,7 @@ vendor: Fortinet
 product: FortiGate
 log_type: traffic
 version_ref: "FortiOS 7.4"
-revision: 4
+revision: 5
 status: approved
 description: FortiGate forward traffic log. Accepted, closed and denied sessions through a policy.
 provenance:
@@ -14,7 +14,7 @@ provenance:
     - elastic-integrations@7500e656:packages/fortinet_fortigate/data_stream/log/_dev/test/pipeline/test-fortinet.log
   select: {type: traffic, subtype: forward}
   authored_by: {agent: claude-code, model: claude-sonnet-5-5, date: 2026-12-03}
-  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-11, sha256: 04d81c3d199bd4a3ce1b35b1d2d7f46a95e80f49b2dff6254ae696f1d5e85382}
+  reviewed_by: {name: "sofiyanhaadi", date: 2026-12-14, sha256: 628fa6ebaac7bb5d76c5cf3130108b9d1af0323bfd86b7822b985dadedf4f12b}
 format:
   envelope:
     type: pri
@@ -92,6 +92,13 @@ observes:
   - activity: net.connection
     when: {outcome: allowed}
     event_type: forward_accept
+    # The volume of the scenario's connection (`bytes`, `bytes_sent`, `bytes_received`).
+    set:
+      duration: {from: activity.conn.elapsed}
+      sentbyte: {from: activity.conn.sent}
+      rcvdbyte: {from: activity.conn.received}
+      sentpkt: {from: activity.conn.sent_packets}
+      rcvdpkt: {from: activity.conn.received_packets}
   - activity: net.connection
     when: {outcome: blocked}
     event_type: forward_deny
